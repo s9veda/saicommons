@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { LucideProvider } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api, apiConfig, loadToken, setToken, type User } from './src/api';
 import { Button, ErrorText, defaultTheme as colors, ProfileButton, ProfileDrawer, DrawerThemeProvider, configureApi, createTheme } from '@saicommons/drawer';
@@ -127,6 +127,13 @@ function AdminApp() {
       </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}>
         {content}
+        {Platform.OS === 'web' && (
+          <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
+            <Text style={{ color: colors.muted }}>
+              {React.createElement('a', { href: '/privacy', style: { color: 'inherit', font: 'inherit' } }, 'Privacy policy')}
+            </Text>
+          </View>
+        )}
       </ScrollView>
       {!booting && !restoreError && (
         <ProfileDrawer visible={profileOpen} user={me} onClose={() => setProfileOpen(false)}
@@ -134,7 +141,7 @@ function AdminApp() {
           enableManagement
           onManagementChanged={refreshAfterManagement}
           signedOutDescription="Sign in with an administrator or editor account to manage centers and users."
-          authConfig={{ checkPermissions: hasManagementAccess, permissionErrorMessage: 'This account cannot manage centers or users.' }} />
+          authConfig={{ checkPermissions: hasManagementAccess, permissionErrorMessage: 'This account cannot manage centers or users.', enableReviewLogin: true }} />
       )}
     </View>
   );

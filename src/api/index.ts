@@ -1,6 +1,6 @@
 import { IntegrityConflict, ManagementAuthorizationLost, query, transaction } from './turso';
 import {
-  HttpError, bearerClaims, equalHex, hmacHex, identifyClient, issueToken, json, normalizeEmail, readJson, sha256,
+  CLIENT_ID, HttpError, bearerClaims, equalHex, hmacHex, identifyClient, issueToken, json, normalizeEmail, readJson, sha256,
   type Ctx, type Env,
 } from './common';
 import { USER_SELECT, assertCentersExist, parseProfile, publicUser, type Profile, type UserRow } from './users';
@@ -134,6 +134,63 @@ async function login({ request, env, client }: Ctx): Promise<Response> {
   return json(200, GENERIC_OTP);
 }
 
+function reviewConfig(env: Env, client: string): { email: string; password: string; centerId: number; clients: string[] } | null {
+  const email = normalizeEmail(env.APP_REVIEW_EMAIL);
+  const password = env.APP_REVIEW_PASSWORD;
+  const centerId = Number(env.REVIEW_LOGIN_CENTER_ID);
+  const clients = (env.REVIEW_LOGIN_CLIENTS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+  if (!email || !password || password.length < 12 || password.length > 1024 ||
+    !Number.isSafeInteger(centerId) || centerId <= 0 ||
+    clients.length === 0 || !clients.every((value) => CLIENT_ID.test(value)) || !clients.includes(client)) return null;
+  return { email, password, centerId, clients };
+}
+
+async function reviewBinding(env: Env, config: NonNullable<ReturnType<typeof reviewConfig>>): Promise<string> {
+  return hmacHex(env.SESSION_SECRET!, JSON.stringify(['review', config.email, config.password, config.centerId, config.clients]));
+}
+
+function isReviewUser(user: UserRow, config: NonNullable<ReturnType<typeof reviewConfig>>): boolean {
+  const profile = publicUser(user);
+  return profile.email === config.email && !profile.is_admin &&
+    profile.associated_centers.length === 1 && profile.associated_centers[0] === config.centerId &&
+    profile.editor_for.length === 1 && profile.editor_for[0] === config.centerId;
+}
+
+async function reserveReviewSlot(env: Env, request: Request, client: string): Promise<void> {
+  const now = Date.now();
+  const iso = new Date(now).toISOString();
+  const minute = new Date(now - 60_000).toISOString();
+  const hour = new Date(now - 3_600_000).toISOString();
+  const ipHash = (await sha256(`${env.SESSION_SECRET}:review:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`)).slice(0, 32);
+  await query(env, 'DELETE FROM otp_request_log WHERE created_at < ?', [new Date(now - 86_400_000).toISOString()]);
+  const result = await query(env, `INSERT INTO otp_request_log (id, email, ip_hash, client, created_at)
+    SELECT ?, 'review-login', ?, ?, ?
+    WHERE (SELECT COUNT(*) FROM otp_request_log WHERE email = 'review-login' AND ip_hash = ? AND created_at > ?) < 5
+      AND (SELECT COUNT(*) FROM otp_request_log WHERE email = 'review-login' AND ip_hash = ? AND created_at > ?) < 20`,
+  [crypto.randomUUID(), ipHash, client, iso, ipHash, minute, ipHash, hour]);
+  if (result.changes === 0) throw new HttpError(429, 'Too many requests. Try again later.', { 'retry-after': '60' });
+}
+
+async function reviewLogin({ request, env, client }: Ctx): Promise<Response> {
+  const config = reviewConfig(env, client);
+  if (!config) throw new HttpError(404, 'Review sign-in is unavailable');
+  const payload = await readJson(request);
+  if (typeof payload.email !== 'string' || typeof payload.password !== 'string' || payload.password.length > 1024) {
+    throw new HttpError(400, 'Email and password are required');
+  }
+  await reserveReviewSlot(env, request, client);
+  const validPassword = equalHex(await hmacHex(env.SESSION_SECRET!, payload.password), await hmacHex(env.SESSION_SECRET!, config.password));
+  if (normalizeEmail(payload.email) !== config.email || !validPassword) throw new HttpError(401, 'Invalid review credentials');
+  const { rows } = await query(env, `${USER_SELECT} WHERE u.email = ?`, [config.email]);
+  const user = rows[0] as unknown as UserRow | undefined;
+  if (!user || !isReviewUser(user, config)) throw new HttpError(401, 'Invalid review credentials');
+  await query(env, 'UPDATE users SET last_login_at = ? WHERE id = ?', [new Date().toISOString(), user.id]);
+  return json(200, {
+    user: publicUser(user),
+    token: await issueToken(env, user.id, client, Number(user.session_version), 'review', undefined, await reviewBinding(env, config)),
+  });
+}
+
 async function verifyOtp({ request, env, client }: Ctx): Promise<Response> {
   const payload = await readJson(request);
   const email = normalizeEmail(payload.email);
@@ -178,7 +235,7 @@ async function verifyOtp({ request, env, client }: Ctx): Promise<Response> {
   const userId = String(updated.rows[0].id);
   const { rows: users } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [userId]);
   const user = users[0] as unknown as UserRow;
-  return json(200, { user: publicUser(user), token: await issueToken(env, userId, client, Number(user.session_version), 'otp') });
+  return json(200, { user: publicUser(user), token: await issueToken(env, userId, client, Number(user.session_version), 'otp', email) });
 }
 
 async function currentUser(request: Request, env: Env, client: string): Promise<UserRow | null> {
@@ -186,17 +243,26 @@ async function currentUser(request: Request, env: Env, client: string): Promise<
   if (!claims || claims.client !== client) return null;
   const { rows } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [claims.sub]);
   const user = rows[0] as unknown as UserRow | undefined;
-  return user && Number(user.session_version) === claims.version ? user : null;
+  if (!user || Number(user.session_version) !== claims.version) return null;
+  if (claims.authentication === 'review') {
+    const config = reviewConfig(env, client);
+    if (!config || !claims.reviewBinding || !isReviewUser(user, config) ||
+      !equalHex(claims.reviewBinding, await reviewBinding(env, config))) return null;
+  }
+  return user;
 }
 
 async function session({ request, env, client }: Ctx): Promise<Response> {
   const user = await currentUser(request, env, client);
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
-  if ((profile.is_admin || profile.editor_for.length > 0) && (await bearerClaims(request, env))?.authentication !== 'otp') {
+  const claims = await bearerClaims(request, env);
+  const authentication = claims?.authentication ?? null;
+  if ((profile.is_admin || profile.editor_for.length > 0) && authentication !== 'otp' && authentication !== 'review') {
     throw new HttpError(401, 'Sign in with email to use privileged access');
   }
-  return json(200, { user: profile });
+  const verifiedEmail = authentication === 'otp' && claims?.verifiedEmail === profile.email ? profile.email : null;
+  return json(200, { user: profile, authentication, verified_email: verifiedEmail });
 }
 
 type Auth = 'client' | 'admin' | 'user-management';
@@ -205,6 +271,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/v1\/register$/, auth: 'client', handler: register },
   { method: 'POST', pattern: /^\/v1\/register-name$/, auth: 'client', handler: registerName },
   { method: 'POST', pattern: /^\/v1\/login$/, auth: 'client', handler: login },
+  { method: 'POST', pattern: /^\/v1\/review-login$/, auth: 'client', handler: reviewLogin },
   { method: 'POST', pattern: /^\/v1\/verify-otp$/, auth: 'client', handler: verifyOtp },
   { method: 'GET', pattern: /^\/v1\/session$/, auth: 'client', handler: session },
   { method: 'GET', pattern: /^\/v1\/centers$/, auth: 'client', handler: listCenters },
@@ -232,12 +299,14 @@ async function authenticateManager(request: Request, env: Env, allowEditor: bool
   }
   const client = await identifyClient(request, env);
   const claims = client ? await bearerClaims(request, env) : null;
-  if (claims?.authentication !== 'otp') return null;
+  if (claims?.authentication !== 'otp' && claims?.authentication !== 'review') return null;
   const user = client ? await currentUser(request, env, client) : null;
   if (!user?.email) return null;
   const profile = publicUser(user);
   if (!profile.is_admin && (!allowEditor || profile.editor_for.length === 0)) return null;
-  return { actor: user.email, principal: { id: user.id, isAdmin: profile.is_admin, editorFor: profile.editor_for, sessionVersion: Number(user.session_version) } };
+  const config = claims.authentication === 'review' && client ? reviewConfig(env, client) : null;
+  return { actor: user.email, principal: { id: user.id, isAdmin: profile.is_admin, editorFor: profile.editor_for, sessionVersion: Number(user.session_version),
+    ...(config ? { review: { centerId: config.centerId, email: config.email } } : {}) } };
 }
 
 async function handle(request: Request, env: Env, cors: Record<string, string>): Promise<Response> {

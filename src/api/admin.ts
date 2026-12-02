@@ -74,11 +74,17 @@ function mutationGuard(ctx: Ctx, centers: number[] | null, target: boolean): { s
       WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))` : '';
   const desiredCheck = centers ? `AND NOT EXISTS (SELECT 1 FROM json_each(?) member
     WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))` : '';
+  const reviewCheck = !principal.review ? '' : `AND manager.is_admin = 0 AND manager.email = ?
+    AND json_array_length(COALESCE(manager.associated_centers, '[]')) = 1
+    AND json_extract(manager.associated_centers, '$[0]') = ?
+    AND json_array_length(COALESCE(manager.editor_for, '[]')) = 1
+    AND json_extract(manager.editor_for, '$[0]') = ?`;
   return {
     sql: `EXISTS (SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
       AND manager.email IS NOT NULL AND json_array_length(COALESCE(manager.editor_for, '[]')) > 0
-      ${desiredCheck} ${targetCheck})`,
-    args: [principal.id, principal.sessionVersion, ...(centers ? [JSON.stringify(centers)] : [])],
+      ${desiredCheck} ${targetCheck} ${reviewCheck})`,
+    args: [principal.id, principal.sessionVersion, ...(centers ? [JSON.stringify(centers)] : []),
+      ...(principal.review ? [principal.review.email, principal.review.centerId, principal.review.centerId] : [])],
   };
 }
 
@@ -125,6 +131,7 @@ export async function adminCreate(ctx: Ctx): Promise<Response> {
 
 export async function adminUpdate(ctx: Ctx): Promise<Response> {
   const id = ctx.params[0];
+  if (ctx.principal?.review && ctx.principal.id === id) throw new HttpError(403, 'Review accounts cannot edit themselves');
   const payload = await readJson(ctx.request);
   const current = await loadUser(ctx, id);
   if (!current) throw new HttpError(404, 'User not found');
@@ -156,20 +163,27 @@ export async function adminUpdate(ctx: Ctx): Promise<Response> {
 
 export async function adminList(ctx: Ctx): Promise<Response> {
   const principal = ctx.principal;
+  const reviewCheck = !principal?.review ? '' : `AND manager.is_admin = 0 AND manager.email = ?
+    AND json_array_length(COALESCE(manager.associated_centers, '[]')) = 1
+    AND json_extract(manager.associated_centers, '$[0]') = ?
+    AND json_array_length(COALESCE(manager.editor_for, '[]')) = 1
+    AND json_extract(manager.editor_for, '$[0]') = ?`;
   const { rows } = principal
     ? await query(ctx.env, `${USER_SELECT} WHERE EXISTS (
         SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
           AND manager.email IS NOT NULL AND (manager.is_admin = 1 OR EXISTS (
             SELECT 1 FROM json_each(COALESCE(manager.editor_for, '[]')) allowed,
               json_each(COALESCE(u.associated_centers, '[]')) member WHERE allowed.value = member.value
-          ))
-      ) ORDER BY u.email`, [principal.id, principal.sessionVersion])
+          )) ${reviewCheck}
+      ) ORDER BY u.email`, [principal.id, principal.sessionVersion,
+        ...(principal.review ? [principal.review.email, principal.review.centerId, principal.review.centerId] : [])])
     : await query(ctx.env, `${USER_SELECT} ORDER BY u.email`);
   if (principal && rows.length === 0) throw new HttpError(403, 'Management authorization changed');
   return json(200, { users: rows.map((row) => publicUser(row as unknown as UserRow)) });
 }
 
 async function deleteUser(ctx: Ctx, id: string): Promise<Response> {
+  if (ctx.principal?.review && ctx.principal.id === id) throw new HttpError(403, 'Review accounts cannot delete themselves');
   const user = await loadUser(ctx, id);
   if (!user) return json(200, { ok: true, deleted: 0 });
   await assertAdminRemovable(ctx, user, 'delete');

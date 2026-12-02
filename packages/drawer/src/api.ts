@@ -143,10 +143,19 @@ export async function login(email: string, config?: AuthConfig): Promise<LoginRe
   return request<LoginRequestResult>(endpoint, 'POST', { email });
 }
 
+/** Register an email account with one associated center. */
+export async function register(email: string, name: string, centerId: number): Promise<LoginRequestResult> {
+  return request<LoginRequestResult>('/v1/register', 'POST', { email, name, associated_centers: [centerId] });
+}
+
 /** Verify OTP code */
 export async function verifyOtp(email: string, otpCode: string, config?: AuthConfig): Promise<LoginResult> {
   const endpoint = config?.verifyEndpoint ?? '/v1/verify-otp';
   return request<LoginResult>(endpoint, 'POST', { email, otp_code: otpCode });
+}
+
+export async function reviewLogin(email: string, password: string): Promise<LoginResult> {
+  return request<LoginResult>('/v1/review-login', 'POST', { email, password });
 }
 
 /** Get current session */
@@ -157,6 +166,7 @@ export async function getSession(): Promise<{ user: User }> {
 /** API object for backward compatibility */
 export const api = {
   login,
+  register,
   verifyOtp,
   getSession,
   centers: () => request<{ centers: Center[] }>('/v1/centers').then((result) => result.centers),

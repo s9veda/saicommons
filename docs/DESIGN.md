@@ -14,8 +14,9 @@ additional details.
 | `POST /v1/register` | `email`, `name`, `associated_centers` (exactly one existing center) | Sends an OTP; the user is created only after verification |
 | `POST /v1/register-name` | `name`, `associated_centers` (exactly one existing center) | Immediately creates a user with no email and returns `{"user": {...}, "token": "..."}` (201), without email verification |
 | `POST /v1/login` | `email` | Sends an OTP if the user exists |
+| `POST /v1/review-login` | `email`, `password` | When explicitly configured for the client, returns a scoped review user and token |
 | `POST /v1/verify-otp` | `email`, `otp_code` (6 digits) | `{"user": {...}, "token": "..."}` |
-| `GET /v1/session` | `Authorization: Bearer <token>` | `{"user": {...}}` |
+| `GET /v1/session` | `Authorization: Bearer <token>` | `{"user": {...}, "authentication": "otp" \| "name" \| "review" \| null, "verified_email": string \| null}` |
 
 `register` and `login` return the same generic `{"ok":true,"message":...}` whether or not the account exists, so they do not reveal registered emails. Registering an existing email sends a code but never overwrites the stored profile or centers. Failure to send a register email returns 503. There is no logout endpoint: clients discard their tokens; deleting a user or incrementing their session version revokes them.
 
@@ -25,8 +26,21 @@ User objects: `id`, `email` (nullable), `name`, `gender`, `associated_centers`, 
 Name-only registration does not use the OTP request throttle. Do not treat
 name-only users as verified identities. Name-only accounts have no email OTP
 login path; their tokens cannot authorize management. Management requires an
-OTP-authenticated session. Unrevoked legacy tokens remain valid for viewer
-sessions, but privileged users must sign in again with OTP.
+OTP-authenticated session, except for the separately configured review account
+restricted to one demo center. Unrevoked legacy tokens remain valid for viewer
+sessions, but privileged users must sign in again.
+`verified_email` is populated only when the token was issued after an OTP for
+the user's current email. Tokens issued before this field existed, name-only
+tokens, review tokens, and tokens whose user's email was changed return `null`; consumers
+linking accounts by email must require this field.
+
+Review login requires a configured email, password, client allowlist, and demo
+center. The account must be a non-admin editor associated with exactly that
+center. Its token is bound to the review configuration and the existing user
+session version; changing either invalidates it. Review requests use the
+existing request-log table to limit attempts per IP to 5 per minute and 20 per
+hour. Review accounts cannot modify or delete themselves. See the
+[README](../README.md#app-store-review-access) for isolation and setup.
 
 ### Centers
 
@@ -48,7 +62,7 @@ Modeled on saisongs' `centers` (name unique case-insensitively, `badge_text_colo
 | `POST /v1/admin/users` / `PUT /v1/admin/users/:id` / `DELETE /v1/admin/users/:id` | User fields; email may be edited and `revoke_sessions` requests revocation on update | Editors may create users only in their centers and edit/delete non-admin users whose memberships are entirely within those centers |
 | `POST /v1/admin/users/delete` | `{email}` | Removes the user and their center links |
 
-**Management authorization** is either `X-Admin-Key` (`ADMIN_API_KEY`, server-to-server) or a client key plus an OTP-authenticated bearer token of an administrator or editor. Center management and import remain admin-only. Import cannot remove an existing admin's role; use user editing for that.
+**Management authorization** is either `X-Admin-Key` (`ADMIN_API_KEY`, server-to-server) or a client key plus an OTP-authenticated bearer token of an administrator or editor. A configured review token also permits scoped editor access to its demo center. Center management and import remain admin-only. Import cannot remove an existing admin's role; use user editing for that.
 
 Non-admin users need at least one center; admins and editors need an email.
 A name containing `&` is a pair and must contain exactly two nonempty names;
@@ -68,7 +82,7 @@ associate users and pairs with several.
 
 ## Admin app and shared drawer
 
-The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with native projects in `src/ios/` and `src/android/`. It accepts administrator and editor email OTP sign-in and displays management in the profile drawer; the signed-in home screen is a welcome message. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `sessionStorage`; native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
+The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with native projects in `src/ios/` and `src/android/`. It accepts administrator and editor email OTP sign-in and, when configured, scoped app-store review sign-in, and displays management in the profile drawer; the signed-in home screen is a welcome message. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `sessionStorage`; native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
 
 The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts on web, iOS, and Android. Hosts configure its API, session, theme, and optional management and content; its default authentication and management use the Sai Commons API. See the [drawer README](../packages/drawer/README.md) for packaging, peer dependencies, and adapting other user models. It is not automatically published or integrated into sibling apps.
 

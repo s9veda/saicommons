@@ -158,7 +158,13 @@ assert.deepEqual({ ...user, id: undefined }, { id: undefined, email: 'sai@exampl
 assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: code } })).status, 400, 'code is single use');
 
 // Session, and that a non-admin token cannot manage centers
-assert.equal((await (await call('/v1/session', { method: 'GET', bearer: token })).json()).user.id, user.id);
+const firstSession = await (await call('/v1/session', { method: 'GET', bearer: token })).json();
+assert.equal(firstSession.user.id, user.id);
+assert.equal(firstSession.authentication, 'otp');
+assert.equal(firstSession.verified_email, 'sai@example.org');
+db.prepare('UPDATE users SET email = ? WHERE id = ?').run('changed@example.org', user.id);
+assert.equal((await (await call('/v1/session', { method: 'GET', bearer: token })).json()).verified_email, null);
+db.prepare('UPDATE users SET email = ? WHERE id = ?').run('sai@example.org', user.id);
 assert.equal((await call('/v1/session', { method: 'GET', bearer: `${token}x` })).status, 401);
 assert.equal((await call('/v1/session', { method: 'GET' })).status, 401);
 assert.equal((await call('/v1/centers', { body: { name: 'Nope' }, bearer: token })).status, 401, 'non-admin token is rejected');
@@ -458,5 +464,82 @@ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE name = 'Revoked E
 // Browsers: only allow-listed origins reach the API
 assert.equal((await call('/v1/centers', { method: 'GET', headers: { origin: 'https://app.example.org' } })).status, 200);
 assert.equal((await call('/v1/centers', { method: 'GET', headers: { origin: 'https://auth.test' } })).status, 403);
+
+// Review credentials are opt-in, scoped to one demo center, rate-limited, and revocable.
+const demoCenter = (await (await admin('/v1/centers', { body: { name: 'Review Demo' } })).json()).center;
+const reviewer = (await (await admin('/v1/admin/users', { body: {
+  name: 'Review User', email: 'review@example.test', associated_centers: [demoCenter.id], editor_for: [demoCenter.id],
+} })).json()).user;
+const reviewEnv = { ...env, APP_REVIEW_EMAIL: reviewer.email, APP_REVIEW_PASSWORD: 'review-test-password-123',
+  REVIEW_LOGIN_CENTER_ID: String(demoCenter.id), REVIEW_LOGIN_CLIENTS: 'web' };
+const reviewBody = { email: reviewer.email, password: reviewEnv.APP_REVIEW_PASSWORD };
+assert.equal((await call('/v1/review-login', { body: reviewBody })).status, 404);
+assert.equal((await call('/v1/review-login', { body: reviewBody, e: { ...reviewEnv, APP_REVIEW_PASSWORD: 'short' } })).status, 404);
+assert.equal((await call('/v1/review-login', { body: reviewBody, key: 'ios-key', e: reviewEnv })).status, 404);
+assert.equal((await call('/v1/review-login', { body: { ...reviewBody, password: 'wrong-password' }, e: reviewEnv })).status, 401);
+assert.equal((await call('/v1/review-login', { body: { ...reviewBody, email: 'other@example.test' }, e: reviewEnv })).status, 401);
+const reviewResponse = await call('/v1/review-login', { body: reviewBody, e: reviewEnv });
+assert.equal(reviewResponse.status, 200);
+const reviewSession = await reviewResponse.json();
+const reviewInfo = await (await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: reviewEnv })).json();
+assert.equal(reviewInfo.authentication, 'review');
+assert.equal(reviewInfo.verified_email, null);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: { ...reviewEnv, APP_REVIEW_PASSWORD: 'rotated-review-password' } })).status, 401);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: env })).status, 401);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: { ...reviewEnv, REVIEW_LOGIN_CLIENTS: 'bhajanstudio-ios' } })).status, 401);
+assert.equal((await call('/v1/centers', { bearer: reviewSession.token, body: { name: 'Review Cannot Create Center' }, e: reviewEnv })).status, 401);
+const reviewUsers = await (await call('/v1/admin/users', { method: 'GET', bearer: reviewSession.token, e: reviewEnv })).json();
+assert.deepEqual(reviewUsers.users.map((item) => item.id), [reviewer.id]);
+assert.equal((await call(`/v1/admin/users/${reviewer.id}`, { method: 'DELETE', bearer: reviewSession.token, e: reviewEnv })).status, 403);
+assert.equal((await call(`/v1/admin/users/${reviewer.id}`, { method: 'PUT', bearer: reviewSession.token, e: reviewEnv, body: {
+  name: reviewer.name, email: reviewer.email, associated_centers: [demoCenter.id], editor_for: [demoCenter.id],
+} })).status, 403);
+assert.equal((await call('/v1/admin/users', { bearer: reviewSession.token, e: reviewEnv, body: {
+  name: 'Outside Review', associated_centers: [c1.id],
+} })).status, 403);
+assert.equal((await call('/v1/admin/users', { bearer: reviewSession.token, e: reviewEnv, body: {
+  name: 'Review Admin', email: 'review-admin@example.test', is_admin: true, associated_centers: [demoCenter.id],
+} })).status, 403);
+assert.equal((await call('/v1/admin/users', { bearer: reviewSession.token, e: reviewEnv, body: {
+  name: 'Review Member', associated_centers: [demoCenter.id],
+} })).status, 201);
+for (let i = 0; i < 5; i++) {
+  assert.equal((await call('/v1/review-login', { body: { ...reviewBody, password: 'wrong-password' }, fresh: false, e: reviewEnv })).status, 401);
+}
+assert.equal((await call('/v1/review-login', { body: reviewBody, fresh: false, e: reviewEnv })).status, 429);
+for (let batch = 0; batch < 3; batch++) {
+  db.prepare("UPDATE otp_request_log SET created_at = ? WHERE email = 'review-login'")
+    .run(new Date(Date.now() - 120_000).toISOString());
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await call('/v1/review-login', { body: { ...reviewBody, password: 'wrong-password' }, fresh: false, e: reviewEnv })).status, 401);
+  }
+}
+db.prepare("UPDATE otp_request_log SET created_at = ? WHERE email = 'review-login'")
+  .run(new Date(Date.now() - 120_000).toISOString());
+assert.equal((await call('/v1/review-login', { body: reviewBody, fresh: false, e: reviewEnv })).status, 429);
+db.prepare("UPDATE otp_request_log SET created_at = ? WHERE email = 'review-login'")
+  .run(new Date(Date.now() - 3_660_000).toISOString());
+assert.equal((await call('/v1/review-login', { body: reviewBody, fresh: false, e: reviewEnv })).status, 200);
+db.prepare('UPDATE users SET associated_centers = ?, editor_for = ? WHERE id = ?')
+  .run(JSON.stringify([demoCenter.id, c1.id]), JSON.stringify([demoCenter.id, c1.id]), reviewer.id);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: reviewEnv })).status, 401);
+assert.equal((await call('/v1/review-login', { body: reviewBody, e: reviewEnv })).status, 401);
+db.prepare('UPDATE users SET associated_centers = ?, editor_for = ? WHERE id = ?')
+  .run(JSON.stringify([demoCenter.id]), JSON.stringify([demoCenter.id]), reviewer.id);
+db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?').run(reviewer.id);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: reviewEnv })).status, 401);
+assert.equal((await call('/v1/review-login', { body: reviewBody, e: reviewEnv })).status, 401);
+db.prepare('UPDATE users SET is_admin = 0 WHERE id = ?').run(reviewer.id);
+beforeStatement = (sql) => {
+  if (/INSERT INTO users/.test(sql)) {
+    beforeStatement = null;
+    db.prepare('UPDATE users SET associated_centers = ?, editor_for = ? WHERE id = ?')
+      .run(JSON.stringify([demoCenter.id, c1.id]), JSON.stringify([demoCenter.id, c1.id]), reviewer.id);
+  }
+};
+assert.equal((await call('/v1/admin/users', { bearer: reviewSession.token, e: reviewEnv, body: {
+  name: 'Review Race', associated_centers: [c1.id],
+} })).status, 403);
+assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE name = 'Review Race'").get().n, 0);
 
 console.log('smoke ok');

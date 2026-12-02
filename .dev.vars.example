@@ -21,3 +21,11 @@ BREVO_API_KEY=
 # noreply@example.org and Sai Commons; configure a valid sender in production.
 BREVO_SENDER_EMAIL=noreply@example.org
 BREVO_SENDER_NAME=Sai Commons
+# Optional app-store review login, disabled unless all four values are set.
+# Reuse the Sai Bhajan Studio review email and password; keep the password secret.
+# The account must be a non-admin editor of exactly one dedicated demo center.
+APP_REVIEW_EMAIL=
+APP_REVIEW_PASSWORD=
+REVIEW_LOGIN_CENTER_ID=
+# Comma-separated API_KEYS client IDs allowed to use review login.
+REVIEW_LOGIN_CLIENTS=

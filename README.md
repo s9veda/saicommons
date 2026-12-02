@@ -96,10 +96,43 @@ secrets. Never commit actual secrets.
 | `BREVO_API_KEY` | Brevo email API key. If empty, OTPs are logged instead of emailed, including in production; always configure it for production. |
 | `BREVO_SENDER_EMAIL` | Sender email; use a sender verified with Brevo. Defaults to `noreply@example.org` when unset. |
 | `BREVO_SENDER_NAME` | Email sender name and brand; defaults to `Sai Commons` when unset. |
+| `APP_REVIEW_EMAIL` | Optional app-store review account email; may match Sai Bhajan Studio's review account. |
+| `APP_REVIEW_PASSWORD` | Secret review password, at least 12 characters; may match Sai Bhajan Studio's review password. |
+| `REVIEW_LOGIN_CENTER_ID` | ID of the dedicated demo center the review account edits. |
+| `REVIEW_LOGIN_CLIENTS` | Comma-separated `API_KEYS` client IDs permitted to use review login, such as `admin-android,admin-ios`. |
 
 The standard launch/build scripts use the Expo project in `src/` and its
 `src/.env` file. `src/web/.env.example` is for running Expo directly with
 `src/web/` as the project directory, not for the standard scripts.
+
+The web privacy policy is served at `/privacy` without requiring sign-in.
+Its source is `src/public/privacy.html`; update it when data handling or
+service providers change.
+
+### App-store review access
+
+Review login is disabled until all four review settings are configured on the
+API Worker. Use the same `APP_REVIEW_EMAIL` and `APP_REVIEW_PASSWORD` values as
+Sai Bhajan Studio; do not commit or put the password in the app. Set them as
+Worker secrets with `npx wrangler secret put NAME --config src/api/wrangler.jsonc`
+(replace `NAME` with each setting name). Configure `REVIEW_LOGIN_CLIENTS` with
+the actual native Admin client IDs already present in `API_KEYS`.
+
+Create a dedicated demo center containing only synthetic data, and create the
+review account with the configured email as an editor of **only** that center.
+It must not be an administrator or belong to any other center. Editors can
+view users associated with their center, so never associate real user records
+with the demo center. Enter the same email and password in Play Console or App
+Store Connect, and instruct reviewers to select **App store review access**.
+If that email already belongs to a non-demo account in Sai Commons, do not
+reassign that account or add its real data to the demo center; use an isolated
+review database instead.
+
+Review sign-in is rate-limited and cannot edit or delete its own account.
+Changing or removing any review setting invalidates existing review sessions.
+Normal OTP sign-in remains unchanged. Deploy the API and rebuild the native app
+after configuring this feature; setting local `.dev.vars` does not configure a
+deployed Worker.
 
 | Expo variable | Purpose |
 | --- | --- |
@@ -162,6 +195,37 @@ other Worker secrets; the deployment script does not provision them.
 
 The Worker has no Wrangler `routes`; expose it at a hostname (e.g. `auth.s9veda.org`) or behind a proxy path that strips its prefix. Paths are rooted at `/v1`.
 
+## Importing Supabase user profiles
+
+Export the Supabase application `users` table as a local CSV with `id` and `name`
+columns; `email` is optional and an empty value or `NULL` means no email. The
+importer adds unmatched profiles to the Sai Commons Turso database as regular
+viewers in center ID `2`. Confirm that center exists first. It does not import
+Supabase passwords, active OTPs, or sessions. The importer supports user schemas
+both with and without `name_key`.
+
+Run the importer from this repository with
+`SAICOMMONS_TURSO_DATABASE_URL` and `SAICOMMONS_TURSO_AUTH_TOKEN` set for the
+Sai Commons database:
+
+```sh
+node scripts/import-supabase-users.mjs --users /private/path/users.csv
+node scripts/import-supabase-users.mjs --users /private/path/users.csv --apply
+```
+
+The script checks normalized email and fuzzy name matches, but never merges on
+its own. For every suggested duplicate it asks you to confirm the existing
+account. A confirmed match keeps its Sai Commons ID and replaces its name with
+the Supabase name; other profile fields are unchanged. When there is no match,
+the importer creates a viewer using the Supabase ID and center 2. If a candidate
+is shown but none is correct, choose the create option; an exact-email collision
+must be confirmed or resolved rather than duplicated. The `--apply` run
+requires a final `IMPORT` confirmation; without it, the script only performs a dry run. A
+successful import writes only the old and resolved user IDs to
+`.migration-data/supabase-user-id-map.csv`; keep that file private and do not
+commit it. The import is transactional; if a write fails, no mapping file is
+finalized.
+
 ## Validation
 
 ```sh
@@ -172,6 +236,7 @@ node --test scripts/scripts.test.mjs packages/drawer/src/*.test.mjs src/web/App.
 node --test tests/database-preflight.test.mjs
 npm run smoke
 ./scripts/build-web.sh
+node --test scripts/supabase-user-import.test.mjs
 ```
 
 The app typecheck uses a larger Node stack because `npm run typecheck:app`

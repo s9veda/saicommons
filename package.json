@@ -23,5 +23,10 @@
   },
   "dependencies": {
     "@react-native/assets-registry": "^0.88.1"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.9"
+    }
   }
 }

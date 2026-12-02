@@ -97,6 +97,16 @@ their API client shares the drawer's session.
 
 The sign-in form has no app-specific description by default. Hosts can supply
 `signedOutDescription` to show one, or `signedOutContent` to replace the form.
+Set `enableRegistration` to offer email registration with one required center.
+`translateAuth` can translate authentication labels, and `signedOutFooter`
+can add host-specific content without replacing the shared form. `onSignedIn`
+receives the authenticated user and token and may return a promise; if it fails,
+the drawer clears its saved token and displays the error.
+
+Hosts using the Sai Commons API can set `authConfig.enableReviewLogin` to offer
+the optional app-store review sign-in. It is disabled by default; the API must
+also be configured with a scoped review account. See the repository README for
+setup and security requirements.
 
 Set `enableManagement` to expose center and user management to administrators
 and scoped user management to center editors.

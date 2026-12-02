@@ -14,6 +14,7 @@ let savedUser;
 let savedToken;
 class ApiError extends Error { constructor(status) { super('error'); this.status = status; } }
 const react = {
+  createElement: (type, props, children) => element(type, { ...props, children }),
   useState: (initial) => [initial === null ? user : initial === true ? false : initial, initial === null ? (value) => { savedUser = value; } : () => {}],
   useCallback: (callback) => callback,
   useEffect: () => {},
@@ -23,7 +24,7 @@ const dependencies = {
   'react/jsx-runtime': { jsx: element, jsxs: element },
   'expo-status-bar': { StatusBar: 'StatusBar' },
   'lucide-react-native': { LucideProvider: 'LucideProvider' },
-  'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
+  'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Platform: { OS: 'web' }, ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
   'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   './src/api': { ApiError, apiConfig: {}, api: {}, setToken: async (value) => { savedToken = value; } },
   '@saicommons/drawer': {
@@ -70,4 +71,19 @@ test('management changes refresh the current role and clear a revoked session', 
   await drawer.props.onManagementChanged();
   assert.equal(savedToken, null);
   assert.equal(savedUser, null);
+});
+
+test('privacy policy link is available on web without changing native apps', () => {
+  const tree = walk(exports.AdminApp());
+  const link = tree.find((node) => node?.props?.children === 'Privacy policy');
+  assert.equal(link.type, 'a');
+  assert.equal(link.props.href, '/privacy');
+  assert.equal(link.props.style.font, 'inherit');
+  assert.ok(tree.some((node) => node?.type === 'Text' && node.props.children === link));
+  dependencies['react-native'].Platform.OS = 'ios';
+  try {
+    assert.equal(walk(exports.AdminApp()).some((node) => node?.props?.children === 'Privacy policy'), false);
+  } finally {
+    dependencies['react-native'].Platform.OS = 'web';
+  }
 });

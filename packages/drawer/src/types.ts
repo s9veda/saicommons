@@ -26,6 +26,8 @@ export interface AuthConfig {
   loginEndpoint?: string;
   /** Custom verify OTP endpoint */
   verifyEndpoint?: string;
+  /** Offer review-account sign-in using the Sai Commons API. Disabled by default. */
+  enableReviewLogin?: boolean;
 }
 
 /** Props for the ProfileButton component */
@@ -45,7 +47,7 @@ export interface ProfileDrawerProps {
   /** Called when drawer should close */
   onClose: () => void;
   /** Called after successful sign in */
-  onSignedIn: (user: User) => void;
+  onSignedIn: (user: User, token: string) => void | Promise<void>;
   /** Called to sign out */
   onSignOut: () => Promise<void>;
   /** Optional theme override */
@@ -64,13 +66,21 @@ export interface ProfileDrawerProps {
   signedOutDescription?: string;
   /** Custom content to render when signed out (replaces login screen) */
   signedOutContent?: React.ReactNode;
+  /** Enable self-registration with one center. */
+  enableRegistration?: boolean;
+  /** Translate authentication labels. */
+  translateAuth?: (key: string) => string;
+  /** Additional content shown after the signed-out form. */
+  signedOutFooter?: React.ReactNode;
 }
 
 /** Props for LoginScreen component */
 export interface LoginScreenProps {
-  onSignedIn: (user: User) => void;
+  onSignedIn: (user: User, token: string) => void | Promise<void>;
   theme?: Partial<DrawerTheme>;
   authConfig?: AuthConfig;
   /** Optional description shown above the sign-in form */
   signedOutDescription?: string;
+  enableRegistration?: boolean;
+  translateAuth?: (key: string) => string;
 }

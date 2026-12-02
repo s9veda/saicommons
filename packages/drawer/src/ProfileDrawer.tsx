@@ -27,6 +27,9 @@ export function ProfileDrawer({
   signedInContent,
   signedOutDescription,
   signedOutContent,
+  enableRegistration,
+  translateAuth,
+  signedOutFooter,
 }: ProfileDrawerProps) {
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(390, width * 0.9);
@@ -134,7 +137,10 @@ export function ProfileDrawer({
                     ) : signedOutContent ? (
                       signedOutContent
                     ) : (
-                      <LoginScreen onSignedIn={onSignedIn} authConfig={authConfig} signedOutDescription={signedOutDescription} />
+                      <>
+                        <LoginScreen onSignedIn={onSignedIn} authConfig={authConfig} signedOutDescription={signedOutDescription} enableRegistration={enableRegistration} translateAuth={translateAuth} />
+                        {signedOutFooter}
+                      </>
                     )}
                   </ScrollView>
                 </KeyboardAvoidingView>
