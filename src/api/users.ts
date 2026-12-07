@@ -4,15 +4,17 @@ import { HttpError, type Env } from './common';
 export interface UserRow {
   id: string; email: string | null; name: string; gender: string | null;
   is_admin: number | null; associated_centers: string | null; editor_for: string | null;
-  session_version: number;
+  session_version: number; approval_status: ApprovalStatus;
+  approved_by?: string | null; approved_at?: string | null;
 }
+export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
 export interface Profile { name: string; gender: string | null; associated_centers: number[] }
 
 // Same values as saisongs; matched case-insensitively and stored canonically.
 const GENDERS = ['Male', 'Female', 'Boy', 'Girl', 'Other'];
 
 export const USER_SELECT = `SELECT u.id, u.email, u.name, u.gender, u.is_admin,
-  u.associated_centers, u.editor_for, u.session_version FROM users u`;
+  u.associated_centers, u.editor_for, u.session_version, u.approval_status, u.approved_by, u.approved_at FROM users u`;
 
 function parseIds(value: string | null): number[] {
   if (value === null) return [];
@@ -31,7 +33,13 @@ export function publicUser(row: UserRow) {
     associated_centers: parseIds(row.associated_centers),
     is_admin: isAdmin, editor_for: editorFor,
     role: isAdmin ? 'admin' : editorFor.length > 0 ? 'editor' : 'viewer',
+    approval_status: row.approval_status,
   };
+}
+
+/** Management views also show who decided and when; regular sessions do not expose that. */
+export function managedUser(row: UserRow) {
+  return { ...publicUser(row), approved_by: row.approved_by ?? null, approved_at: row.approved_at ?? null };
 }
 
 export function parseCenterList(value: unknown, field: string): number[] {

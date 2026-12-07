@@ -4,12 +4,12 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
-    "start": "expo start",
-    "ios": "expo run:ios",
-    "android": "expo run:android",
-    "web": "expo start --web",
+    "start": "node ../scripts/app-env.mjs .dev.vars expo start",
+    "ios": "node ../scripts/app-env.mjs .dev.vars expo run:ios",
+    "android": "node ../scripts/app-env.mjs .dev.vars expo run:android",
+    "web": "node ../scripts/app-env.mjs .dev.vars expo start --web",
     "typecheck": "tsc --noEmit -p web/tsconfig.json",
-    "build-web": "expo export -p web --output-dir dist",
+    "build-web": "node ../scripts/app-env.mjs .prod.vars expo export -p web --output-dir dist",
     "deploy": "../scripts/deploy-web.sh"
   },
   "dependencies": {

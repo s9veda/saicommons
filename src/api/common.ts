@@ -8,6 +8,11 @@ export interface Env extends TursoEnv {
   BREVO_API_KEY?: string;
   BREVO_SENDER_EMAIL?: string;
   BREVO_SENDER_NAME?: string;
+  OTP_EMAIL_PER_MINUTE?: string;
+  OTP_EMAIL_PER_HOUR?: string;
+  OTP_IP_PER_HOUR?: string;
+  OTP_TTL_MINUTES?: string;
+  OTP_MAX_ATTEMPTS?: string;
   APP_REVIEW_EMAIL?: string;
   APP_REVIEW_PASSWORD?: string;
   REVIEW_LOGIN_CENTER_ID?: string;

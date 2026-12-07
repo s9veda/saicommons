@@ -8,7 +8,8 @@ import { nameKey } from '../src/api/name-key.mjs';
 const schema = readFileSync(new URL('../database/schema.sql', import.meta.url), 'utf8');
 const legacySchema = schema.split('-- BEGIN USER INTEGRITY')[0]
   .replace('  name_key TEXT,\n', '')
-  .replace('  last_login_at TEXT,\n  session_version INTEGER NOT NULL DEFAULT 0', '  last_login_at TEXT');
+  .replace(/  last_login_at TEXT,\n  session_version[\s\S]*?approved_at TEXT\n/, '  last_login_at TEXT\n')
+  .replace(/CREATE INDEX IF NOT EXISTS users_unapproved[^\n]*\n/, '');
 
 function setup(withSession = true) {
   const db = new DatabaseSync(':memory:');

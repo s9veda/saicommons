@@ -101,6 +101,11 @@ export function migrationStatements(snapshot, schema, columns) {
   AND NOT EXISTS (SELECT 1 FROM centers c LEFT JOIN migration_centers s ON c.id = s.id WHERE s.id IS NULL)
 THEN 1 ELSE 0 END;`);
   if (!columns.includes('session_version')) statements.push('ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0;');
+  if (!columns.includes('approval_status')) {
+    statements.push("ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('approved', 'pending', 'rejected'));");
+  }
+  if (!columns.includes('approved_by')) statements.push('ALTER TABLE users ADD COLUMN approved_by TEXT;');
+  if (!columns.includes('approved_at')) statements.push('ALTER TABLE users ADD COLUMN approved_at TEXT;');
   statements.push('ALTER TABLE users ADD COLUMN name_key TEXT;');
   statements.push('UPDATE users SET name_key = (SELECT name_key FROM migration_user_keys WHERE id = users.id);');
   const [setup, ...triggers] = integrity.split(/(?=CREATE TRIGGER )/);

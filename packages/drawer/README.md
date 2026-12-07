@@ -102,11 +102,16 @@ Set `enableRegistration` to offer email registration with one required center.
 can add host-specific content without replacing the shared form. `onSignedIn`
 receives the authenticated user and token and may return a promise; if it fails,
 the drawer clears its saved token and displays the error.
+For rate-limited sign-in requests, the drawer shows a countdown when the API
+returns a valid `Retry-After` in seconds. Translators should provide the
+`retryCountdown` label with a `{time}` placeholder (for example,
+`Try again in {time}.`).
 
 Hosts using the Sai Commons API can set `authConfig.enableReviewLogin` to offer
-the optional app-store review sign-in. It is disabled by default; the API must
-also be configured with a scoped review account. See the repository README for
-setup and security requirements.
+the optional app-store review sign-in on iOS and Android. To show it on web as
+well, also set `authConfig.enableReviewLoginOnWeb` to `true`. Both options are
+disabled by default; the API must also be configured with a scoped review
+account. See the repository README for setup and security requirements.
 
 Set `enableManagement` to expose center and user management to administrators
 and scoped user management to center editors.

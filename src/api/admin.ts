@@ -1,6 +1,6 @@
 import { query, transaction } from './turso';
 import { HttpError, json, normalizeEmail, readJson, type Ctx } from './common';
-import { USER_SELECT, assertCentersExist, parseCenterList, parseProfile, publicUser, type UserRow } from './users';
+import { USER_SELECT, assertCentersExist, managedUser, parseCenterList, parseProfile, publicUser, type UserRow } from './users';
 import { nameKey } from './name-key.mjs';
 import { managerTransaction } from './manager-transaction';
 
@@ -161,6 +161,30 @@ export async function adminUpdate(ctx: Ctx): Promise<Response> {
   return json(200, { user: await loadUser(ctx, id) });
 }
 
+export async function adminSetApproval(ctx: Ctx): Promise<Response> {
+  const id = ctx.params[0];
+  if (ctx.principal?.id === id) throw new HttpError(403, 'You cannot change your own approval');
+  const { status } = await readJson(ctx.request);
+  if (status !== 'approved' && status !== 'rejected') throw new HttpError(400, "status must be 'approved' or 'rejected'");
+  const current = await loadUser(ctx, id);
+  if (!current) throw new HttpError(404, 'User not found');
+  if (current.is_admin && status === 'rejected') throw new HttpError(409, 'Administrators cannot be rejected; remove their access by editing them');
+  const guard = mutationGuard(ctx, null, true);
+  const now = new Date().toISOString();
+  const updated = await query(ctx.env, `UPDATE users SET approval_status = ?, approved_by = ?, approved_at = ?, updated_at = ?,
+    session_version = session_version + CASE WHEN ? = 'rejected' AND approval_status != 'rejected' THEN 1 ELSE 0 END
+    WHERE id = ? AND (? != 'rejected' OR COALESCE(users.is_admin, 0) = 0) AND ${guard.sql}
+    RETURNING id, email, name, gender, is_admin, associated_centers, editor_for, session_version, approval_status, approved_by, approved_at`,
+  [status, ctx.actor, now, now, status, id, status, ...guard.args]);
+  if (updated.rows.length === 0) {
+    if (status === 'rejected' && (await loadUser(ctx, id))?.is_admin) {
+      throw new HttpError(409, 'Administrators cannot be rejected; remove their access by editing them');
+    }
+    throw new HttpError(403, 'You cannot manage this user');
+  }
+  return json(200, { user: managedUser(updated.rows[0] as unknown as UserRow) });
+}
+
 export async function adminList(ctx: Ctx): Promise<Response> {
   const principal = ctx.principal;
   const reviewCheck = !principal?.review ? '' : `AND manager.is_admin = 0 AND manager.email = ?
@@ -179,7 +203,7 @@ export async function adminList(ctx: Ctx): Promise<Response> {
         ...(principal.review ? [principal.review.email, principal.review.centerId, principal.review.centerId] : [])])
     : await query(ctx.env, `${USER_SELECT} ORDER BY u.email`);
   if (principal && rows.length === 0) throw new HttpError(403, 'Management authorization changed');
-  return json(200, { users: rows.map((row) => publicUser(row as unknown as UserRow)) });
+  return json(200, { users: rows.map((row) => managedUser(row as unknown as UserRow)) });
 }
 
 async function deleteUser(ctx: Ctx, id: string): Promise<Response> {

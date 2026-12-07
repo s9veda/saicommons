@@ -126,21 +126,24 @@ test('editors can only edit non-admin users with nonempty centers entirely in th
   assert.match(validateUserInput({ name: 'Solo', email: 'solo@example.test', isAdmin: false, member: new Set(), editor: new Set() }), /at least one center/);
 });
 
-function usersScreen(platform, account, centers, confirmAction, search = '') {
+function usersScreen(platform, account, centers, confirmAction, search = '', pendingOnly = false, options = {}) {
   let stateIndex = 0;
   const { UsersScreen } = load('./UsersScreen.tsx', {
-    react: { useMemo: (callback) => callback(), useState: (initial) => [stateIndex++ === 1 ? search : initial, () => {}] },
+    react: { useMemo: (callback) => callback(), useState: (initial) => {
+      const current = stateIndex++;
+      return [current === 1 ? search : current === 4 ? pendingOnly : initial, () => {}];
+    } },
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { FlatList: 'FlatList', Platform: { OS: platform }, Text: 'Text', View: 'View' },
-    './api': { ApiError: Error, GENDERS: [], api: {} },
+    './api': { ApiError: Error, GENDERS: [], api: options.api ?? {} },
     './managementUi': {
       useManagementTheme: () => ({ managementStyles: {} }),
-      AddButton: 'AddButton', Badge: 'Badge', Chip: 'Chip', ErrorText: 'ErrorText',
+      AddButton: 'AddButton', Badge: 'Badge', Button: 'Button', Chip: 'Chip', ErrorText: 'ErrorText',
       ManagementHeader: 'ManagementHeader', ManagementSearch: 'ManagementSearch',
       RowActions: 'RowActions', confirmAction,
     },
   });
-  return UsersScreen({ users: [account], centers, me: { ...user, is_admin: true }, reload: async () => {} });
+  return UsersScreen({ users: [account], centers, me: options.me ?? { ...user, is_admin: true }, reload: options.reload ?? (async () => {}) });
 }
 
 test('center filters scroll with the user list on web and native', () => {
@@ -153,6 +156,143 @@ test('center filters scroll with the user list on web and native', () => {
     assert.ok(filters.some((chip) => chip.props.label === 'All centers'));
     assert.equal(walk(tree).some((item) => item?.type === 'Chip'), false);
   }
+});
+
+test('user search stays within the list viewport', () => {
+  const { createStyles } = load('./ui.tsx', {
+    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    'react-native': { Platform: { OS: 'web' }, StyleSheet: { create: (styles) => styles } },
+    'lucide-react-native': {},
+  });
+  const searchTopMargin = createStyles({}).searchWrap.marginTop;
+  for (const platform of ['web', 'ios', 'android']) {
+    const list = walk(usersScreen(platform, user, [], async () => false))
+      .find((item) => item?.type === 'FlatList');
+    assert.ok(list.props.contentContainerStyle.paddingTop + searchTopMargin >= 0);
+  }
+});
+
+test('awaiting approval filter excludes rejected users', () => {
+  for (const [status, count, shown] of [['pending', 1, 1], ['rejected', 0, 0], ['approved', 0, 0]]) {
+    const account = { ...user, approval_status: status };
+    const list = walk(usersScreen('web', account, [], async () => false, '', true))
+      .find((item) => item?.type === 'FlatList');
+    const chip = walk(list.props.ListHeaderComponent)
+      .find((item) => item?.type === 'Chip' && item.props.label.startsWith('Awaiting approval'));
+    assert.equal(chip.props.label, `Awaiting approval (${count})`);
+    assert.equal(list.props.data.length, shown);
+  }
+  const rejected = { ...user, approval_status: 'rejected' };
+  const list = walk(usersScreen('web', rejected, [], async () => false))
+    .find((item) => item?.type === 'FlatList');
+  const actions = walk(list.props.renderItem({ item: rejected })).find((item) => item?.type === 'RowActions');
+  assert.equal(typeof actions.props.onApprove, 'function');
+  assert.equal(actions.props.onReject, undefined);
+});
+
+test('approval row icons follow status and editor scope', () => {
+  for (const [status, approve, reject] of [['pending', true, true], ['rejected', true, false], ['approved', false, true], [undefined, false, true]]) {
+    const account = { ...user, id: 'target', approval_status: status };
+    const list = walk(usersScreen('web', account, [], async () => false)).find((item) => item?.type === 'FlatList');
+    const row = walk(list.props.renderItem({ item: account }));
+    const actions = row.find((item) => item?.type === 'RowActions');
+    assert.equal(typeof actions.props.onApprove === 'function', approve);
+    assert.equal(typeof actions.props.onReject === 'function', reject);
+    assert.equal(row.some((item) => item?.type === 'Button'), false);
+  }
+  const account = { ...user, id: 'target', approval_status: 'pending', associated_centers: [2] };
+  const list = walk(usersScreen('web', account, [], async () => false, '', false, { me: user }))
+    .find((item) => item?.type === 'FlatList');
+  assert.equal(walk(list.props.renderItem({ item: account })).some((item) => item?.type === 'RowActions'), false);
+  const editorAccount = { ...account, associated_centers: [1], approval_status: 'approved' };
+  const editorList = walk(usersScreen('web', editorAccount, [], async () => false, '', false, { me: user }))
+    .find((item) => item?.type === 'FlatList');
+  assert.equal(typeof walk(editorList.props.renderItem({ item: editorAccount })).find((item) => item?.type === 'RowActions').props.onReject, 'function');
+  for (const protectedUser of [
+    { ...user, id: 'target-admin', is_admin: true, approval_status: 'approved' },
+    { ...user, id: '1', is_admin: false, approval_status: 'approved' },
+  ]) {
+    const protectedList = walk(usersScreen('web', protectedUser, [], async () => false))
+      .find((item) => item?.type === 'FlatList');
+    assert.equal(walk(protectedList.props.renderItem({ item: protectedUser })).find((item) => item?.type === 'RowActions').props.onReject, undefined);
+  }
+});
+
+test('approval icons confirm the selected action before updating and reloading', async () => {
+  const account = { ...user, id: 'target', approval_status: 'pending' };
+  const confirmations = [], calls = [];
+  let confirmed = false, reloads = 0;
+  const tree = usersScreen('web', account, [], async (message) => { confirmations.push(message); return confirmed; }, '', false, {
+    api: { setUserApproval: async (...args) => { calls.push(args); } },
+    reload: async () => { reloads++; },
+  });
+  const list = walk(tree).find((item) => item?.type === 'FlatList');
+  const actions = walk(list.props.renderItem({ item: account })).find((item) => item?.type === 'RowActions');
+  actions.props.onApprove();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(confirmations[0], 'Approve Test (test@example.test)?');
+  assert.equal(calls.length, 0);
+  confirmed = true;
+  actions.props.onApprove();
+  await new Promise((resolve) => setImmediate(resolve));
+  actions.props.onReject();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(confirmations[2], 'Reject Test (test@example.test)?');
+  assert.deepEqual(calls, [['target', 'approved'], ['target', 'rejected']]);
+  assert.equal(reloads, 2);
+});
+
+test('rejecting an approved user warns that their sessions will end', async () => {
+  const account = { ...user, id: 'target', approval_status: 'approved' };
+  const confirmations = [], calls = [];
+  const tree = usersScreen('web', account, [], async (message) => { confirmations.push(message); return true; }, '', false, {
+    api: { setUserApproval: async (...args) => { calls.push(args); } },
+  });
+  const list = walk(tree).find((item) => item?.type === 'FlatList');
+  walk(list.props.renderItem({ item: account })).find((item) => item?.type === 'RowActions').props.onReject();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(confirmations[0], 'Reject Test (test@example.test)? This prevents sign-in and ends existing sessions.');
+  assert.deepEqual(calls, [['target', 'rejected']]);
+});
+
+test('approval row actions use accessible icon buttons matching edit and delete', () => {
+  const { RowActions } = load('./managementUi.tsx', {
+    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    'lucide-react-native': { Check: 'CheckIcon', X: 'XIcon', Pencil: 'Pencil', Trash2: 'Trash2' },
+    'react-native': { Pressable: 'Pressable', Text: 'Text', View: 'View' },
+    './Context': { useDrawerTheme: () => ({ primary: 'green', danger: 'red' }) },
+    './ui': { createStyles: () => ({ rowActions: {}, rowAction: { width: 40 }, rowActionText: {} }) },
+    './Button': {}, './AddButton': {}, './Field': {}, './ErrorText': {}, './ManagementHeader': {}, './ManagementSearch': {},
+  });
+  const onApprove = () => {}, onReject = () => {}, onEdit = () => {}, onDelete = () => {};
+  const tree = walk(RowActions({ name: 'Test', onApprove, onReject, onEdit, onDelete }));
+  const buttons = tree.filter((item) => item?.type === 'Pressable');
+  assert.deepEqual(buttons.map((item) => item.props.accessibilityLabel), ['Approve Test', 'Reject Test', 'Edit Test', 'Delete Test']);
+  assert.ok(buttons.every((item) => item.props.accessibilityRole === 'button' && item.props.style.width === 40));
+  assert.equal(buttons[0].props.onPress, onApprove);
+  assert.equal(buttons[1].props.onPress, onReject);
+  assert.ok(walk(buttons[0]).some((item) => item?.type === 'CheckIcon'));
+  assert.ok(walk(buttons[1]).some((item) => item?.type === 'XIcon'));
+});
+
+test('web users and centers have the same spacing between add and search', () => {
+  const { CentersScreen } = load('./CentersScreen.tsx', {
+    react: { useMemo: (callback) => callback(), useState: (initial) => [initial, () => {}] },
+    'react/jsx-runtime': { jsx: element, jsxs: element },
+    'react-native': { FlatList: 'FlatList', Platform: { OS: 'web' }, Text: 'Text', View: 'View' },
+    './api': { ApiError: Error, api: {} },
+    './ColorPicker': {}, './userFilters': {},
+    './managementUi': {
+      useManagementTheme: () => ({ managementStyles: {} }),
+      AddButton: 'AddButton', ManagementSearch: 'ManagementSearch',
+    },
+  });
+  const usersTree = usersScreen('web', user, [], async () => false);
+  const centersTree = CentersScreen({ centers: [], users: [], reload: async () => {} });
+  const addPadding = (tree) => walk(tree).find((item) => item?.type === 'View'
+    && item.props.children?.type === 'AddButton').props.style.paddingBottom;
+  const list = walk(usersTree).find((item) => item?.type === 'FlatList');
+  assert.equal(addPadding(usersTree) + list.props.contentContainerStyle.paddingTop, addPadding(centersTree));
 });
 
 test('delete confirmation describes users without email', () => {

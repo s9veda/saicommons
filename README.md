@@ -28,15 +28,14 @@ From the repository root:
 ```sh
 npm install
 npm install --prefix src
-cp .dev.vars.example src/api/.dev.vars
-cp src/.env.example src/.env
+cp .dev.vars.example .dev.vars
 ```
 
-Edit `src/api/.dev.vars` with the Turso URL/token, a session secret, an admin
+Edit the root `.dev.vars` with the Turso URL/token, a session secret, an admin
 key, client keys, and allowed browser origins. For local OTP testing, leaving
 `BREVO_API_KEY` empty logs codes to the Worker console instead of sending
 email; never rely on that behavior in production. Set `EXPO_PUBLIC_API_URL`
-and `EXPO_PUBLIC_API_KEY` in `src/.env` to the API URL and the matching
+and `EXPO_PUBLIC_API_KEY` in `.dev.vars` to the API URL and the matching
 `admin-web` client key. Allow the exact web origin (including port), for
 example `http://localhost:8081`, in `ALLOWED_ORIGINS`.
 
@@ -55,7 +54,7 @@ terminals:
 
 ```sh
 turso db shell YOUR_DATABASE < database/schema.sql
-npx wrangler dev --config src/api/wrangler.jsonc  # normally http://localhost:8787
+./scripts/launch-api.sh  # normally http://localhost:8787
 ```
 
 For an existing database, do not apply the fresh schema directly; use the
@@ -67,7 +66,8 @@ process environment; it does not read `.dev.vars`.
 ./scripts/launch-web.sh
 ```
 
-The Admin app accepts administrators and center editors. Provision the first
+The app accepts approved users. Administrators can manage centers and users;
+center editors can manage users in their assigned centers. Provision the first
 administrator through the server-to-server
 admin API using `ADMIN_API_KEY`; do not put that key in the app.
 
@@ -81,9 +81,11 @@ an app.
 
 ## Environment variables
 
-The Worker reads local values from `src/api/.dev.vars` (copied from
-`.dev.vars.example`). Deployed Workers use separately configured Wrangler
-secrets. Never commit actual secrets.
+The local API launch script loads the root `.dev.vars` (copied from
+`.dev.vars.example`) using Wrangler's `--env-file`; Wrangler expands `$VAR` and
+`${VAR}` references in this file. For deployment, `scripts/deploy-api.sh` reads the
+repository-root `.prod.vars` and uploads its entries as Worker secrets. Never
+commit actual secrets.
 
 | Worker variable | Purpose |
 | --- | --- |
@@ -96,18 +98,34 @@ secrets. Never commit actual secrets.
 | `BREVO_API_KEY` | Brevo email API key. If empty, OTPs are logged instead of emailed, including in production; always configure it for production. |
 | `BREVO_SENDER_EMAIL` | Sender email; use a sender verified with Brevo. Defaults to `noreply@example.org` when unset. |
 | `BREVO_SENDER_NAME` | Email sender name and brand; defaults to `Sai Commons` when unset. |
+| `OTP_EMAIL_PER_MINUTE` | Maximum OTP requests per email in a rolling minute; default `1`. |
+| `OTP_EMAIL_PER_HOUR` | Maximum OTP requests per email in a rolling hour; default `5`. |
+| `OTP_IP_PER_HOUR` | Maximum OTP requests per client IP in a rolling hour; default `20`. |
+| `OTP_TTL_MINUTES` | OTP lifetime in minutes; default `10`. |
+| `OTP_MAX_ATTEMPTS` | Maximum verification attempts per code; default `5`. |
 | `APP_REVIEW_EMAIL` | Optional app-store review account email; may match Sai Bhajan Studio's review account. |
 | `APP_REVIEW_PASSWORD` | Secret review password, at least 12 characters; may match Sai Bhajan Studio's review password. |
 | `REVIEW_LOGIN_CENTER_ID` | ID of the dedicated demo center the review account edits. |
 | `REVIEW_LOGIN_CLIENTS` | Comma-separated `API_KEYS` client IDs permitted to use review login, such as `admin-android,admin-ios`. |
 
-The standard launch/build scripts use the Expo project in `src/` and its
-`src/.env` file. `src/web/.env.example` is for running Expo directly with
-`src/web/` as the project directory, not for the standard scripts.
+OTP settings must be positive integers; invalid values cause OTP requests and
+verification to fail until corrected. Limits apply jointly to sign-in and
+sign-up and do not change Brevo's own account limits. A code's lifetime is
+fixed when issued; changes to the attempt limit apply to outstanding codes.
+Restart the local API after changing `.dev.vars`, or deploy the API after
+changing `.prod.vars`. Review-login limits are separate.
 
-The web privacy policy is served at `/privacy` without requiring sign-in.
-Its source is `src/public/privacy.html`; update it when data handling or
-service providers change.
+App launch commands load `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_KEY`, and the
+optional `EXPO_PUBLIC_ENABLE_SELF_REGISTRATION` from `.dev.vars`; web exports
+load them from `.prod.vars`. Expo dotenv loading is disabled for these commands
+so other env files cannot override the selected configuration. The remaining
+entries are not passed to Expo from the vars file. Use the provided npm scripts
+instead of invoking Expo directly.
+
+The web privacy policy is served without requiring sign-in. Its source is
+`src/public/privacy.html`; the app links to `/privacy.html` (Cloudflare Pages
+redirects that to `/privacy`). Update it when data handling or service
+providers change.
 
 ### App-store review access
 
@@ -116,7 +134,9 @@ API Worker. Use the same `APP_REVIEW_EMAIL` and `APP_REVIEW_PASSWORD` values as
 Sai Bhajan Studio; do not commit or put the password in the app. Set them as
 Worker secrets with `npx wrangler secret put NAME --config src/api/wrangler.jsonc`
 (replace `NAME` with each setting name). Configure `REVIEW_LOGIN_CLIENTS` with
-the actual native Admin client IDs already present in `API_KEYS`.
+the actual Admin client IDs already present in `API_KEYS`, including the web
+client ID if web review access is needed. The client ID is the name on the
+left side of the `API_KEYS` entry, not necessarily the Pages project name.
 
 Create a dedicated demo center containing only synthetic data, and create the
 review account with the configured email as an editor of **only** that center.
@@ -131,16 +151,36 @@ review database instead.
 Review sign-in is rate-limited and cannot edit or delete its own account.
 Changing or removing any review setting invalidates existing review sessions.
 Normal OTP sign-in remains unchanged. Deploy the API and rebuild the native app
-after configuring this feature; setting local `.dev.vars` does not configure a
-deployed Worker.
+or web app after configuring this feature; setting local `.dev.vars` does not
+configure a deployed Worker. Alternatively, add the review settings to the
+root `.prod.vars` and deploy using `scripts/deploy-api.sh`.
 
 | Expo variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_API_URL` | API base URL without `/v1`. It must be reachable from the device; native requires a URL. Empty on web uses the current origin. Use HTTPS for deployed services. |
 | `EXPO_PUBLIC_API_KEY` | Key **value** from the matching Worker's `API_KEYS` entry, such as `admin-web`; required for requests. Use the appropriate key for each platform. |
+| `EXPO_PUBLIC_ENABLE_SELF_REGISTRATION` | Set to `true` to show account creation in the admin app; otherwise it is disabled. |
 
 Expo embeds `EXPO_PUBLIC_*` values in the app, so they are not secrets. Never
-put Worker secrets, including `ADMIN_API_KEY`, in these files.
+put Worker secrets, including `ADMIN_API_KEY`, in `EXPO_PUBLIC_*` variables.
+
+### Testing self-registration
+
+Set `EXPO_PUBLIC_ENABLE_SELF_REGISTRATION=true` in `.dev.vars` and restart the
+app. Open the profile drawer, use **Sign up**, enter a name and email,
+select a center, and verify the emailed code. The account is then pending
+approval. An administrator or an editor for all of its centers can approve it
+in **Users**. They can also reject a previously approved non-admin user,
+ending existing sessions; a rejected user can later be approved again.
+Approved viewers can sign in but cannot manage centers or users.
+If the email already belongs to an account, verification reports
+that it already exists and directs the user to sign in instead.
+
+Use an isolated test database when testing: local and deployed APIs may point
+to the same database. The flag only hides or shows the app UI; it does not
+disable the API registration endpoints. For a web export, set the flag in
+`.prod.vars` before building. For EAS builds, set it in the Expo environment
+before building. Omit it or set it to `false` to disable the UI.
 
 ## Scripts
 
@@ -149,6 +189,7 @@ invoked by absolute path from another working directory.
 
 | Script | Purpose |
 | --- | --- |
+| `scripts/launch-api.sh` | Start the local API Worker using `.dev.vars` |
 | `scripts/launch-web.sh` | Start the web development server |
 | `scripts/launch-ios.sh` | Build and run the iOS app locally |
 | `scripts/launch-android.sh` | Build and run the Android app locally |
@@ -156,7 +197,7 @@ invoked by absolute path from another working directory.
 | `scripts/build-ios.sh`, `scripts/build-android.sh` | Build with the EAS production profile |
 | `scripts/deploy-web.sh` | Build and deploy to Cloudflare Pages project `saicommons-web` |
 | `scripts/deploy-ios.sh`, `scripts/deploy-android.sh` | Submit a build with EAS |
-| `scripts/deploy-api.sh` | Deploy the API Worker |
+| `scripts/deploy-api.sh` | Deploy the API Worker with secrets from `.prod.vars` |
 | `scripts/database-preflight.mjs` | Read-only integrity checks; with `--apply`, atomically install the user-integrity migration |
 
 Arguments are forwarded to the underlying command; for example,
@@ -166,18 +207,26 @@ Wrangler after the build succeeds. `npm run web`, `npm run ios`, and
 The native launch scripts build and run the native app, rather than launching
 Expo Go.
 
-EAS builds and submissions require an Expo account, project setup, platform
-credentials, and `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_API_KEY` configured
-for the build. The generated `org.s9veda.saicommons.admin` identifiers are
+EAS cloud builds and submissions require an Expo account, project setup and
+platform credentials. Configure `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_KEY`,
+and, if needed, `EXPO_PUBLIC_ENABLE_SELF_REGISTRATION` in the Expo project's
+production environment to match `.prod.vars`: cloud builders cannot read the
+local file. Only public values belong there;
+do not upload `.prod.vars` or Worker secrets. The generated
+`org.s9veda.saicommons.admin` identifiers are
 placeholders: choose identifiers and signing credentials before distribution.
 The checked-in Android project has no release signing key configured. EAS
 build/submit commands may download the latest EAS CLI through `npx`.
 
-Web exports use the Expo environment in `src/.env` or the process environment.
+Web exports use the public app settings in `.prod.vars`.
 Web deployment builds `src/dist` and publishes it to the `saicommons-web`
 Cloudflare Pages project; it requires Wrangler authentication. API deployment
-uses `src/api/wrangler.jsonc` and does not upload local `.dev.vars`. Neither
-deployment script copies API secrets to Pages.
+uses `src/api/wrangler.jsonc` and requires a repository-root `.prod.vars` in
+dotenv `KEY=value` format. Every entry is deployed as a secret; omitted existing
+secrets are retained. Values are read from the file without environment-variable
+expansion or overrides. `--dry-run` skips the file and does not upload secrets.
+Local `.dev.vars` is not uploaded, and neither deployment script copies API
+secrets to Pages.
 
 ## App configuration
 
@@ -187,11 +236,11 @@ If Java is not on your path on macOS, Android Studio's bundled JDK can be used w
 
 The profile button opens the sign-in form or, when signed in, account and center access details. Administrators can manage centers and users from the drawer; editors can manage users within their editor centers. The web app stores its token in browser session storage; native apps use Expo SecureStore (Keychain/Keystore). Sign out deletes the local token; managers can also revoke a user's sessions when editing the user.
 
-For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` with `wrangler secret put`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `.dev.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
+For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in `.prod.vars` or with `wrangler secret put`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `.dev.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
 
-For example, run `npx wrangler secret put SESSION_SECRET --config src/api/wrangler.jsonc`
-from the repository root and provide the value at the prompt. Repeat for the
-other Worker secrets; the deployment script does not provision them.
+For example, to update an individual secret without deploying, run
+`npx wrangler secret put SESSION_SECRET --config src/api/wrangler.jsonc`
+from the repository root and provide the value at the prompt.
 
 The Worker has no Wrangler `routes`; expose it at a hostname (e.g. `auth.s9veda.org`) or behind a proxy path that strips its prefix. Paths are rooted at `/v1`.
 

@@ -8,10 +8,6 @@ import { Button, ErrorText, defaultTheme as colors, ProfileButton, ProfileDrawer
 
 configureApi(apiConfig);
 
-function hasManagementAccess(user: User): boolean {
-  return user.is_admin || user.editor_for.length > 0;
-}
-
 const appTheme = createTheme({
   primary: colors.primary,
   primaryLight: colors.primaryLight,
@@ -41,6 +37,7 @@ export default function App() {
 
 function AdminApp() {
   const insets = useSafeAreaInsets();
+  const enableRegistration = process.env.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION === 'true';
   const [me, setMe] = useState<User | null>(null);
   const [booting, setBooting] = useState(true);
   const [restoreError, setRestoreError] = useState('');
@@ -49,13 +46,12 @@ function AdminApp() {
   const signOut = useCallback(async () => {
     await setToken(null);
     setMe(null);
-    setProfileOpen(true);
   }, []);
 
   const refreshAfterManagement = useCallback(async () => {
     try {
       const { user } = await api.getSession();
-      if (hasManagementAccess(user)) setMe(user); else await signOut();
+      setMe(user);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await signOut();
       else throw e;
@@ -69,12 +65,12 @@ function AdminApp() {
       if (await loadToken()) {
         try {
           const { user } = await api.getSession();
-          if (hasManagementAccess(user)) setMe(user); else await signOut();
+          setMe(user);
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) await signOut();
           else throw e;
         }
-      } else setProfileOpen(true);
+      }
     } catch (e) {
       setRestoreError(e instanceof ApiError ? e.message : 'Could not restore the saved session.');
     } finally {
@@ -92,7 +88,7 @@ function AdminApp() {
   } else if (!me) {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-        <Text style={{ color: colors.muted, marginBottom: 16 }}>Sign in to manage centers and users.</Text>
+        <Text style={{ color: colors.muted, marginBottom: 16 }}>Sign in to access your account.</Text>
         <View style={{ alignSelf: 'flex-start' }}><Button title="Sign in" onPress={() => setProfileOpen(true)} /></View>
       </View>
     );
@@ -130,7 +126,7 @@ function AdminApp() {
         {Platform.OS === 'web' && (
           <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
             <Text style={{ color: colors.muted }}>
-              {React.createElement('a', { href: '/privacy', style: { color: 'inherit', font: 'inherit' } }, 'Privacy policy')}
+              {React.createElement('a', { href: '/privacy.html', style: { color: 'inherit', font: 'inherit' } }, 'Privacy policy')}
             </Text>
           </View>
         )}
@@ -139,9 +135,12 @@ function AdminApp() {
         <ProfileDrawer visible={profileOpen} user={me} onClose={() => setProfileOpen(false)}
           onSignedIn={(user) => { setMe(user); setProfileOpen(false); }} onSignOut={signOut}
           enableManagement
+          enableRegistration={enableRegistration}
           onManagementChanged={refreshAfterManagement}
-          signedOutDescription="Sign in with an administrator or editor account to manage centers and users."
-          authConfig={{ checkPermissions: hasManagementAccess, permissionErrorMessage: 'This account cannot manage centers or users.', enableReviewLogin: true }} />
+          signedOutDescription={enableRegistration
+            ? 'Sign up to request approval. You can sign in once your account is approved.'
+            : 'Sign in to access your account.'}
+          authConfig={{ enableReviewLogin: true, enableReviewLoginOnWeb: true }} />
       )}
     </View>
   );

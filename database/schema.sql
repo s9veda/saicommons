@@ -27,7 +27,11 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   last_login_at TEXT,
-  session_version INTEGER NOT NULL DEFAULT 0
+  session_version INTEGER NOT NULL DEFAULT 0,
+  -- Self-registered users start as 'pending' and cannot sign in until an admin or center editor approves them.
+  approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('approved', 'pending', 'rejected')),
+  approved_by TEXT,
+  approved_at TEXT
 );
 
 -- At most one active OTP per email; a new request replaces the previous one.
@@ -53,6 +57,8 @@ CREATE TABLE IF NOT EXISTS otp_request_log (
 );
 CREATE INDEX IF NOT EXISTS otp_request_log_email ON otp_request_log(email, created_at);
 CREATE INDEX IF NOT EXISTS otp_request_log_ip ON otp_request_log(ip_hash, created_at);
+
+CREATE INDEX IF NOT EXISTS users_unapproved ON users(approval_status) WHERE approval_status != 'approved';
 
 -- BEGIN USER INTEGRITY
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email) WHERE email IS NOT NULL;

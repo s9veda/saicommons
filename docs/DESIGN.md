@@ -11,16 +11,18 @@ additional details.
 
 | Endpoint | Body | Result |
 |---|---|---|
-| `POST /v1/register` | `email`, `name`, `associated_centers` (exactly one existing center) | Sends an OTP; the user is created only after verification |
+| `POST /v1/register` | `email`, `name`, `associated_centers` (exactly one existing center) | Sends an OTP; the user is created only after verification, as `pending` (see approval below) |
 | `POST /v1/register-name` | `name`, `associated_centers` (exactly one existing center) | Immediately creates a user with no email and returns `{"user": {...}, "token": "..."}` (201), without email verification |
 | `POST /v1/login` | `email` | Sends an OTP if the user exists |
 | `POST /v1/review-login` | `email`, `password` | When explicitly configured for the client, returns a scoped review user and token |
-| `POST /v1/verify-otp` | `email`, `otp_code` (6 digits) | `{"user": {...}, "token": "..."}` |
+| `POST /v1/verify-otp` | `email`, `otp_code` (6 digits) | `{"user": {...}, "token": "..."}`; 403 with no token while the user is `pending` or `rejected`; 409 for signup with an existing email |
 | `GET /v1/session` | `Authorization: Bearer <token>` | `{"user": {...}, "authentication": "otp" \| "name" \| "review" \| null, "verified_email": string \| null}` |
 
-`register` and `login` return the same generic `{"ok":true,"message":...}` whether or not the account exists, so they do not reveal registered emails. Registering an existing email sends a code but never overwrites the stored profile or centers. Failure to send a register email returns 503. There is no logout endpoint: clients discard their tokens; deleting a user or incrementing their session version revokes them.
+`register` and `login` return the same generic `{"ok":true,"message":...}` whether or not the account exists, so they do not reveal registered emails. Registering an existing email sends a code; after successful verification the API returns `Email already exists, sign in instead` without issuing a session or overwriting the stored profile or centers. Sign-in remains subject to the account's approval status and permissions. Failure to send a register email returns 503. There is no logout endpoint: clients discard their tokens; deleting a user or incrementing their session version revokes them.
 
-User objects: `id`, `email` (nullable), `name`, `gender`, `associated_centers`, `editor_for`, `is_admin`, and a derived `role`. Self-registration creates a viewer and rejects role fields and pair names.
+User objects: `id`, `email` (nullable), `name`, `gender`, `associated_centers`, `editor_for`, `is_admin`, `approval_status` (`approved`, `pending` or `rejected`), and a derived `role`. Admin user lists also include `approved_by` and `approved_at`. Self-registration creates a viewer and rejects role fields and pair names.
+
+**Approval:** users who self-register with an email start as `pending`; they can verify their code but receive no session until approved. OTP verification returns HTTP 403 with `code: "registration_pending"` and an error message for pending users. Existing, admin-created and imported users are `approved`. `POST /v1/admin/users/:id/approval` with `{"status": "approved" | "rejected"}` is available to admins and to editors of every center the user belongs to (same scope as editing). Administrators cannot be rejected and nobody can change their own status. Changing a user to `rejected` also ends their existing sessions. `/v1/register-name` users carry no email and are approved immediately.
 
 **Trust boundary:** client keys are embedded in apps and are not authentication.
 Name-only registration does not use the OTP request throttle. Do not treat
@@ -60,6 +62,7 @@ Modeled on saisongs' `centers` (name unique case-insensitively, `badge_text_colo
 | `POST /v1/admin/users/import` | `{"users":[{email, name, gender?, associated_centers?, is_admin?, editor_for?}]}` (1-100) | Upserts by email in one transaction; keeps existing ids; replaces the user's center links; unknown centers are rejected |
 | `GET /v1/admin/users` | - | All users for admins; overlapping users for editors |
 | `POST /v1/admin/users` / `PUT /v1/admin/users/:id` / `DELETE /v1/admin/users/:id` | User fields; email may be edited and `revoke_sessions` requests revocation on update | Editors may create users only in their centers and edit/delete non-admin users whose memberships are entirely within those centers |
+| `POST /v1/admin/users/:id/approval` | `{"status":"approved"}` or `{"status":"rejected"}` | Approves or rejects a user; rejection revokes existing sessions |
 | `POST /v1/admin/users/delete` | `{email}` | Removes the user and their center links |
 
 **Management authorization** is either `X-Admin-Key` (`ADMIN_API_KEY`, server-to-server) or a client key plus an OTP-authenticated bearer token of an administrator or editor. A configured review token also permits scoped editor access to its demo center. Center management and import remain admin-only. Import cannot remove an existing admin's role; use user editing for that.
@@ -82,7 +85,7 @@ associate users and pairs with several.
 
 ## Admin app and shared drawer
 
-The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with native projects in `src/ios/` and `src/android/`. It accepts administrator and editor email OTP sign-in and, when configured, scoped app-store review sign-in, and displays management in the profile drawer; the signed-in home screen is a welcome message. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `sessionStorage`; native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
+The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with native projects in `src/ios/` and `src/android/`. It accepts approved users' email OTP sign-in and, when configured, scoped app-store review sign-in. The profile drawer displays management actions only for administrators and center editors; the signed-in home screen is a welcome message. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `sessionStorage`; native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
 
 The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts on web, iOS, and Android. Hosts configure its API, session, theme, and optional management and content; its default authentication and management use the Sai Commons API. See the [drawer README](../packages/drawer/README.md) for packaging, peer dependencies, and adapting other user models. It is not automatically published or integrated into sibling apps.
 
@@ -92,8 +95,19 @@ See [database/schema.sql](../database/schema.sql): `centers`, `users` (center me
 
 ### Upgrade and preflight
 
-Back up the database and stop writes before upgrading. Set `TURSO_DATABASE_URL`
-and `TURSO_AUTH_TOKEN` in the shell and run:
+Databases that predate the approval workflow need these columns before
+deploying the Worker. Back up the database and stop writes before upgrading.
+Existing users stay approved. For databases that already have `name_key`, add
+only the columns that are missing:
+
+```sql
+ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('approved', 'pending', 'rejected'));
+ALTER TABLE users ADD COLUMN approved_by TEXT;
+ALTER TABLE users ADD COLUMN approved_at TEXT;
+```
+
+For older databases without `name_key`, instead set `TURSO_DATABASE_URL` and
+`TURSO_AUTH_TOKEN` in the shell and run:
 
 ```sh
 node scripts/database-preflight.mjs --live
@@ -105,7 +119,8 @@ each reported record explicitly; it never merges, normalizes, deletes or
 demotes data. The second command rechecks and applies the integrity schema in a
 conditional transaction. It aborts if user or center data changed since its
 snapshot. The upgrade adds a missing session version without resetting existing
-versions, and refuses to modify a database that already has `name_key`.
+versions and the approval columns if missing, and refuses to modify a database
+that already has `name_key`.
 For an offline snapshot, run the `SNAPSHOT_QUERY` exported by
 `scripts/database-preflight.mjs` against the database, save the resulting JSON
 value privately, and pass its filename instead of `--live`. The `--apply`
@@ -131,8 +146,9 @@ A key shipped in a web page or mobile binary is not a secret, so it is one layer
 
 - `API_KEYS`: comma-separated `client=key` pairs, one per web or mobile app (e.g. `bhajanstudio-ios=sc_...`); rotate or revoke a client by editing its entry. Keys are compared via SHA-256 digests without early exit. The matched client id is recorded in `users.registered_via` and `otp_request_log.client` and is the token's `client` claim; a token presented with a different client's key is rejected. Keys embedded in clients are extractable, so they identify and can disable a client but do not authenticate it.
 - `ALLOWED_ORIGINS` exact allowlist: browser requests from other origins get 403 and no CORS headers. Non-browser callers can forge or omit `Origin`, so this does not replace the next items.
-- Throttles (atomic insert): 1 OTP/min and 5/hour per email, 20/hour per client IP (`CF-Connecting-IP`). Add Cloudflare WAF/rate-limiting rules or Turnstile for public deployments.
-- OTPs: 6 digits from Web Crypto, valid 10 minutes, stored only as HMAC-SHA256 keyed by `SESSION_SECRET`, single-use, 5 attempts (counted atomically before comparison).
+- Throttles (atomic insert): defaults of 1 OTP/min and 5/hour per email, 20/hour per client IP (`CF-Connecting-IP`); configurable with `OTP_EMAIL_PER_MINUTE`, `OTP_EMAIL_PER_HOUR`, and `OTP_IP_PER_HOUR`. Add Cloudflare WAF/rate-limiting rules or Turnstile for public deployments.
+- Throttled OTP and review-login responses include `Retry-After` in seconds when the blocking window can be determined. Allowed browser origins can read the header; the wait reflects all currently blocking limits and may change with subsequent requests.
+- OTPs: 6 digits from Web Crypto, valid for `OTP_TTL_MINUTES` (default 10), stored only as HMAC-SHA256 keyed by `SESSION_SECRET`, single-use, and limited to `OTP_MAX_ATTEMPTS` (default 5), counted atomically before comparison. All OTP settings must be positive integers; invalid settings fail OTP operations.
 - Requests are rejected when declared content length or decoded text length exceeds 8192; error responses do not include database or Brevo details.
 - Multi-statement writes use a conditional Hrana batch (`BEGIN`, steps, `COMMIT`, `ROLLBACK` if the commit did not succeed).
 - Secrets live in Wrangler secrets; the Turso token should be scoped to this database.

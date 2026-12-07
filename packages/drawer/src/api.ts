@@ -35,7 +35,7 @@ export interface LoginRequestResult {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly data: Record<string, unknown>) {
+  constructor(message: string, readonly status: number, readonly data: Record<string, unknown>, readonly retryAfterSeconds?: number) {
     super(message);
   }
 }
@@ -128,10 +128,13 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
     ? payload as Record<string, unknown>
     : {};
   if (!response.ok) {
+    const retryAfter = response.status === 429 ? response.headers?.get('retry-after') : null;
+    const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 0;
     throw new ApiError(
       typeof data.error === 'string' ? data.error : `Request failed (${response.status})`,
       response.status,
-      data
+      data,
+      Number.isSafeInteger(Date.now() + seconds * 1000) && seconds > 0 ? seconds : undefined
     );
   }
   return data as T;
@@ -181,4 +184,6 @@ export const api = {
       id === null ? input : { ...input, email: input.email ?? null, revoke_sessions: input.revoke_sessions ?? false },
     ),
   deleteUser: (id: string) => request(`/v1/admin/users/${id}`, 'DELETE'),
+  setUserApproval: (id: string, status: 'approved' | 'rejected') =>
+    request<{ user: User }>(`/v1/admin/users/${id}/approval`, 'POST', { status }),
 };

@@ -11,7 +11,9 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<(typeof ROLES)[number]>('all');
   const [centerFilter, setCenterFilter] = useState<number | null>(null);
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [error, setError] = useState('');
+  const pendingCount = users.filter((user) => user.approval_status === 'pending').length;
   const isAdmin = me.is_admin;
   const manageableCenters = useMemo(
     () => isAdmin ? centers : centers.filter((center) => me.editor_for.includes(center.id)),
@@ -21,8 +23,21 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
 
   const shown = users.filter((u) =>
     `${u.name} ${u.email ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())
+    && (!pendingOnly || u.approval_status === 'pending')
     && (role === 'all' || u.role === role)
     && (centerFilter === null || u.associated_centers.includes(centerFilter)));
+
+  async function decide(user: User, status: 'approved' | 'rejected') {
+    const verb = status === 'approved' ? 'Approve' : 'Reject';
+    const warning = status === 'rejected' && !isUnapproved(user)
+      ? ' This prevents sign-in and ends existing sessions.' : '';
+    if (!(await confirmAction(`${verb} ${user.name} (${user.email || 'no email address'})?${warning}`))) return;
+    setError('');
+    try {
+      await api.setUserApproval(user.id, status);
+      await reload();
+    } catch (e) { setError(e instanceof ApiError ? e.message : `${verb} failed`); }
+  }
 
   async function remove(user: User) {
     if (!(await confirmAction(`Delete ${user.name} (${user.email || 'no email address'})?`))) return;
@@ -39,7 +54,7 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
         <ManagementHeader title="Users" description={`${shown.length === users.length ? users.length : `${shown.length}/${users.length}`} users · manage access and centers`}
           addLabel="Add user" onAdd={() => setEditing('new')} />
       ) : (
-        <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, flexDirection: 'row', justifyContent: 'flex-end' }}>
           <AddButton label="Add user" onPress={() => setEditing('new')} />
         </View>
       )}
@@ -47,11 +62,12 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
         data={shown}
         keyExtractor={(user) => user.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 28 }}
+        contentContainerStyle={{ paddingTop: 10, paddingBottom: 28 }}
         ListHeaderComponent={(
           <View style={managementStyles.content}>
             <ManagementSearch label="Search users" value={search} onChangeText={setSearch} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginBottom: 4 }}>
+              <Chip label={`Awaiting approval (${pendingCount})`} selected={pendingOnly} onPress={() => setPendingOnly(!pendingOnly)} />
               {ROLES.map((r) => <Chip key={r} label={r === 'all' ? 'All roles' : r} selected={role === r} onPress={() => setRole(r)} />)}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
@@ -65,7 +81,7 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
         <View style={managementStyles.content}><View style={managementStyles.row}>
           <View style={managementStyles.rowCopy}>
             <Text numberOfLines={1} style={managementStyles.rowName}>{user.name}{user.id === me.id ? ' (you)' : ''}</Text>
-            <Text numberOfLines={1} style={managementStyles.rowMeta}>{user.email || 'No email'} · {user.role}</Text>
+            <Text numberOfLines={1} style={managementStyles.rowMeta}>{user.email || 'No email'} · {user.role}{user.approval_status === 'pending' ? ' · awaiting approval' : user.approval_status === 'rejected' ? ' · rejected' : ''}</Text>
             {user.associated_centers.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
               {user.associated_centers.map((id) => {
                 const c = centersById.get(id);
@@ -73,8 +89,11 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
               })}
             </View>}
           </View>
-          {canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)} />}
-        </View></View>
+          {canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
+            onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}
+            onReject={!user.is_admin && user.id !== me.id && user.approval_status !== 'rejected' ? () => void decide(user, 'rejected') : undefined} />}
+        </View>
+        </View>
         )}
         ListEmptyComponent={<Text style={managementStyles.empty}>No users match.</Text>}
       />
@@ -89,6 +108,10 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
       )}
     </View>
   );
+}
+
+function isUnapproved(user: User): boolean {
+  return user.approval_status === 'pending' || user.approval_status === 'rejected';
 }
 
 export function canEditUser(user: User, me: User): boolean {

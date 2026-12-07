@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pencil, Trash2 } from 'lucide-react-native';
+import { Check as CheckIcon, Pencil, Trash2, X } from 'lucide-react-native';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useDrawerTheme } from './Context';
 import { createStyles } from './ui';
@@ -50,11 +50,21 @@ export function Check({ label, value, onChange, disabled }: { label: string; val
   );
 }
 
-export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete: () => void }) {
+export function RowActions({ name, onEdit, onDelete, onApprove, onReject }: {
+  name: string; onEdit: () => void; onDelete: () => void; onApprove?: () => void; onReject?: () => void;
+}) {
   const colors = useDrawerTheme();
   const styles = createStyles(colors);
   return (
     <View style={styles.rowActions}>
+      {onApprove && <Pressable accessibilityRole="button" accessibilityLabel={`Approve ${name}`} onPress={onApprove} style={styles.rowAction}>
+        <CheckIcon color={colors.primary} size={17} />
+        <Text style={styles.rowActionText}>Approve</Text>
+      </Pressable>}
+      {onReject && <Pressable accessibilityRole="button" accessibilityLabel={`Reject ${name}`} onPress={onReject} style={styles.rowAction}>
+        <X color={colors.danger} size={17} />
+        <Text style={[styles.rowActionText, { color: colors.danger }]}>Reject</Text>
+      </Pressable>}
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} onPress={onEdit} style={styles.rowAction}>
         <Pencil color={colors.primary} size={16} />
         <Text style={styles.rowActionText}>Edit</Text>

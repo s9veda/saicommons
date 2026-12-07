@@ -19,7 +19,8 @@ function statementError(error: unknown): Error {
   if (/SAI_(NAME_KEY_REQUIRED|INVALID_EMAIL|CENTER_REQUIRED|EMAIL_REQUIRED|INVALID_PAIR|EDITOR_CENTER)/.test(message)) {
     return new IntegrityConflict('The user does not meet the required role, email, pair, or center rules');
   }
-  return new Error('Turso statement failed');
+  // The message only reaches the Worker log (clients get a generic 500), so it helps diagnose schema mismatches.
+  return new Error(message ? `Turso statement failed: ${message.slice(0, 300)}` : 'Turso statement failed');
 }
 
 function encodeArg(value: SqlValue): WireValue {

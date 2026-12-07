@@ -4,7 +4,11 @@
   },
   "build": {
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "environment": "production",
+      "env": {
+        "EXPO_NO_DOTENV": "1"
+      }
     }
   },
   "submit": {

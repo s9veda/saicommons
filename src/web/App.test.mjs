@@ -35,7 +35,8 @@ const dependencies = {
   './assets/sai-values-logo-transparent.png': 'logo-image',
 };
 const exports = {};
-vm.runInNewContext(compiled, { exports, require: (name) => {
+const appEnv = {};
+vm.runInNewContext(compiled, { exports, process: { env: appEnv }, require: (name) => {
   if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`);
   return dependencies[name];
 } });
@@ -54,30 +55,107 @@ test('signed-in home shows status and keeps management in the profile drawer', (
   assert.equal(tree.some((node) => node?.props?.accessibilityRole === 'tablist'), false);
   const drawer = tree.find((node) => node?.type === 'ProfileDrawer');
   assert.equal(drawer.props.enableManagement, true);
+  assert.equal(drawer.props.enableRegistration, false);
   assert.equal(drawer.props.user, user);
-  assert.equal(drawer.props.signedOutDescription, 'Sign in with an administrator or editor account to manage centers and users.');
-  assert.equal(drawer.props.authConfig.checkPermissions({ is_admin: true, editor_for: [] }), true);
-  assert.equal(drawer.props.authConfig.checkPermissions({ is_admin: false, editor_for: [1] }), true);
-  assert.equal(drawer.props.authConfig.checkPermissions({ is_admin: false, editor_for: [] }), false);
+  assert.equal(drawer.props.signedOutDescription, 'Sign in to access your account.');
+  assert.equal(drawer.props.authConfig.enableReviewLogin, true);
+  assert.equal(drawer.props.authConfig.enableReviewLoginOnWeb, true);
+  assert.equal(drawer.props.authConfig.checkPermissions, undefined);
+  const viewer = { id: '2', is_admin: false, editor_for: [], associated_centers: [1] };
+  drawer.props.onSignedIn(viewer);
+  assert.equal(savedUser, viewer);
 });
 
-test('management changes refresh the current role and clear a revoked session', async () => {
+test('self-registration is enabled only by the explicit public flag', () => {
+  try {
+    for (const [value, expected] of [['true', true], ['false', false], ['TRUE', false], [undefined, false]]) {
+      appEnv.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION = value;
+      const drawer = walk(exports.AdminApp()).find((node) => node?.type === 'ProfileDrawer');
+      assert.equal(drawer.props.enableRegistration, expected);
+      if (expected) assert.match(drawer.props.signedOutDescription, /request approval/);
+    }
+  } finally {
+    delete appEnv.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION;
+  }
+});
+
+test('management changes retain a viewer session and clear a revoked session', async () => {
   const drawer = walk(exports.AdminApp()).find((node) => node?.type === 'ProfileDrawer');
   const editor = { id: '1', is_admin: false, editor_for: [1] };
   dependencies['./src/api'].api.getSession = async () => ({ user: editor });
   await drawer.props.onManagementChanged();
   assert.equal(savedUser, editor);
+  const viewer = { id: '1', is_admin: false, editor_for: [], associated_centers: [1] };
+  savedToken = 'session-token';
+  dependencies['./src/api'].api.getSession = async () => ({ user: viewer });
+  await drawer.props.onManagementChanged();
+  assert.equal(savedUser, viewer);
+  assert.equal(savedToken, 'session-token');
   dependencies['./src/api'].api.getSession = async () => { throw new ApiError(401); };
   await drawer.props.onManagementChanged();
   assert.equal(savedToken, null);
   assert.equal(savedUser, null);
 });
 
+test('restoring empty, expired, and viewer sessions keeps the profile drawer closed', async () => {
+  const originalReact = {
+    useState: dependencies.react.useState,
+    useEffect: dependencies.react.useEffect,
+    useCallback: dependencies.react.useCallback,
+  };
+  const originalApi = {
+    loadToken: dependencies['./src/api'].loadToken,
+    getSession: dependencies['./src/api'].api.getSession,
+    setToken: dependencies['./src/api'].setToken,
+  };
+  try {
+    const viewer = { id: '1', is_admin: false, editor_for: [], associated_centers: [1] };
+    for (const scenario of ['empty', 'expired', 'viewer']) {
+      const state = [];
+      const clearedTokens = [];
+      let stateIndex = 0;
+      let restoreEffect;
+      dependencies.react.useState = (initial) => {
+        const index = stateIndex++;
+        if (!(index in state)) state[index] = initial;
+        return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
+      };
+      dependencies.react.useEffect = (effect) => { restoreEffect = effect; };
+      dependencies.react.useCallback = (callback) => callback;
+      dependencies['./src/api'].loadToken = async () => scenario !== 'empty' ? 'saved-token' : null;
+      dependencies['./src/api'].api.getSession = async () => {
+        if (scenario === 'viewer') return { user: viewer };
+        throw new ApiError(401);
+      };
+      dependencies['./src/api'].setToken = async (value) => { clearedTokens.push(value); };
+
+      const render = () => {
+        stateIndex = 0;
+        return walk(exports.AdminApp());
+      };
+      render();
+      restoreEffect();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      const drawer = render().find((node) => node?.type === 'ProfileDrawer');
+      assert.ok(drawer, 'profile drawer should be mounted after session restoration');
+      assert.equal(drawer.props.visible, false, `drawer opened for ${scenario}`);
+      assert.equal(drawer.props.user, scenario === 'viewer' ? viewer : null);
+      assert.deepEqual(clearedTokens, scenario === 'expired' ? [null] : []);
+    }
+  } finally {
+    Object.assign(dependencies.react, originalReact);
+    dependencies['./src/api'].loadToken = originalApi.loadToken;
+    dependencies['./src/api'].api.getSession = originalApi.getSession;
+    dependencies['./src/api'].setToken = originalApi.setToken;
+  }
+});
+
 test('privacy policy link is available on web without changing native apps', () => {
   const tree = walk(exports.AdminApp());
   const link = tree.find((node) => node?.props?.children === 'Privacy policy');
   assert.equal(link.type, 'a');
-  assert.equal(link.props.href, '/privacy');
+  assert.equal(link.props.href, '/privacy.html');
   assert.equal(link.props.style.font, 'inherit');
   assert.ok(tree.some((node) => node?.type === 'Text' && node.props.children === link));
   dependencies['react-native'].Platform.OS = 'ios';

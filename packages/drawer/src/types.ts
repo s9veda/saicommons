@@ -8,6 +8,8 @@ export interface BaseUser {
   is_admin: boolean;
   editor_for: number[];
   role: 'admin' | 'editor' | 'viewer';
+  /** Missing on older API versions, which treat every user as approved. */
+  approval_status?: 'approved' | 'pending' | 'rejected';
 }
 
 /** Extended user type - consumers can extend this */
@@ -28,6 +30,8 @@ export interface AuthConfig {
   verifyEndpoint?: string;
   /** Offer review-account sign-in using the Sai Commons API. Disabled by default. */
   enableReviewLogin?: boolean;
+  /** Also offer review-account sign-in on web when enableReviewLogin is enabled. */
+  enableReviewLoginOnWeb?: boolean;
 }
 
 /** Props for the ProfileButton component */

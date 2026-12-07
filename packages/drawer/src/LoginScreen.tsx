@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { CircleUserRound, LogIn } from 'lucide-react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { ChevronDown, CircleUserRound } from 'lucide-react-native';
 import type { LoginScreenProps } from './types';
 import { api, login, register, reviewLogin, verifyOtp, setToken, ApiError, type Center, type LoginResult } from './api';
 import { Button } from './Button';
@@ -8,59 +8,111 @@ import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 import { DrawerThemeProvider, useDrawerTheme } from './Context';
 import { createTheme } from './theme';
+import { getDrawerStyles } from './DrawerStyles';
+import { createStyles } from './ui';
+
+const fieldLabelStyle = { fontSize: 12 };
+type AuthSection = 'signin' | 'signup' | 'review';
+const pendingApprovalMessage = 'Your registration is awaiting admin approval. You will be able to sign in once it is approved.';
 
 const labels: Record<string, string> = {
-  signedOut: 'Signed out', signIn: 'Sign in', signUp: 'Create account', name: 'Full name',
+  signedOut: 'Signed out', signIn: 'Sign in', signUp: 'Sign up', name: 'Full name',
   email: 'Email', center: 'Select a center', loadingCenters: 'Loading centers...',
   noCenters: 'No centers are available.', retry: 'Retry', send: 'Send sign-in code', sending: 'Sending...',
   verify: 'Verify code', verifying: 'Verifying...', differentEmail: 'Use a different email',
   resend: 'Resend code', sent: 'If this email belongs to a registered account, a 6-digit code was sent.',
   genericError: 'Something went wrong', verifyTitle: 'Verify your code',
   review: 'App store review access', reviewPassword: 'Review password', reviewSignIn: 'Sign in for review',
+  retryCountdown: 'Try again in {time}.',
 };
 
 export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, signedOutDescription, enableRegistration = false, translateAuth }: LoginScreenProps) {
-  const [email, setEmail] = useState('');
+  const [signInEmail, setSignInEmail] = useState('');
+  const [signUpEmail, setSignUpEmail] = useState('');
+  const [reviewEmail, setReviewEmail] = useState('');
   const [name, setName] = useState('');
   const [centerId, setCenterId] = useState<number | null>(null);
+  const [centersOpen, setCentersOpen] = useState(false);
   const [centers, setCenters] = useState<Center[] | null>(null);
   const [centersError, setCentersError] = useState('');
   const [centersRevision, setCentersRevision] = useState(0);
-  const [mode, setMode] = useState<'signin' | 'signup' | 'review'>('signin');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [sent, setSent] = useState(false);
+  const [expandedSection, setExpandedSection] = useState<AuthSection | null>('signin');
+  const [verification, setVerification] = useState<{ flow: 'signin' | 'signup'; email: string; pendingMessage?: string } | null>(null);
   const [error, setError] = useState('');
+  const [errorSection, setErrorSection] = useState<AuthSection | null>(null);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const [clock, setClock] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const inheritedTheme = useDrawerTheme();
   const theme = themeOverride ? createTheme({ ...inheritedTheme, ...themeOverride }) : inheritedTheme;
+  const drawerStyles = getDrawerStyles(theme);
+  const styles = createStyles(theme);
   const t = (key: string) => translateAuth ? translateAuth(key) : labels[key];
+  const enableReviewLogin = authConfig?.enableReviewLogin === true
+    && (Platform.OS === 'ios' || Platform.OS === 'android' || (Platform.OS === 'web' && authConfig.enableReviewLoginOnWeb === true));
+  const selectedCenter = centers?.find((center) => center.id === centerId);
+  const sectionStyle = { backgroundColor: theme.surface, borderRadius: 8, paddingHorizontal: 16, borderWidth: 1, borderColor: theme.border, marginBottom: 12 };
+  const remaining = retryAt === null ? null : Math.max(0, Math.ceil((retryAt - clock) / 1000));
+  const countdown = remaining === null ? '' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+  const retryLabel = remaining !== null && remaining > 0 ? translateAuth?.('retryCountdown') : undefined;
+  const countdownLabel = retryLabel && retryLabel !== 'retryCountdown' ? retryLabel : labels.retryCountdown;
+  const countdownError = error === 'Too many requests. Try again later.' ? 'Too many requests.' : error;
+  const displayError = remaining === null ? error : remaining > 0 ? `${countdownError} ${countdownLabel.replace('{time}', countdown)}` : '';
 
   useEffect(() => {
-    if (mode !== 'signup') return;
+    if (retryAt === null) return;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setClock(now);
+      if (now >= retryAt) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [retryAt]);
+
+  useEffect(() => {
+    if (!enableRegistration || verification?.flow === 'signup' || expandedSection !== 'signup') return;
     let active = true;
     setCenters(null);
     setCentersError('');
-    void api.centers().then((items) => { if (active) setCenters(items); }).catch((e: unknown) => {
+    void api.centers().then((items) => {
+      if (active) {
+        setCenters(items);
+        setCenterId((current) => items.some((center) => center.id === current) ? current : null);
+      }
+    }).catch((e: unknown) => {
       if (active) setCentersError(e instanceof ApiError ? e.message : t('genericError'));
     });
     return () => { active = false; };
-  }, [mode, centersRevision]);
+  }, [enableRegistration, centersRevision, verification?.flow, expandedSection]);
 
-  async function run(action: () => Promise<void>) {
+  async function run(section: AuthSection, action: () => Promise<void>) {
     setError('');
+    setRetryAt(null);
+    setErrorSection(section);
     setBusy(true);
-    try { await action(); } catch (e) { setError(e instanceof Error ? e.message : t('genericError')); } finally { setBusy(false); }
+    try { await action(); } catch (e) {
+      setError(e instanceof Error ? e.message : t('genericError'));
+      if (e instanceof ApiError && e.status === 429 && e.retryAfterSeconds) {
+        const now = Date.now();
+        setClock(now);
+        setRetryAt(now + e.retryAfterSeconds * 1000);
+      }
+    } finally { setBusy(false); }
   }
 
-  const sendCode = () => run(async () => {
-    if (mode === 'signup') {
+  const sendCode = (flow: 'signin' | 'signup', input: string) => run(flow, async () => {
+    const email = input.trim();
+    if (flow === 'signup') {
       if (!name.trim() || centerId === null) return;
-      await register(email.trim(), name.trim(), centerId);
+      await register(email, name.trim(), centerId);
     } else {
-      await login(email.trim(), authConfig);
+      await login(email, authConfig);
     }
-    setSent(true);
+    if (!verification || verification.flow !== flow || verification.email !== email) setCode('');
+    setVerification({ flow, email });
+    setCentersOpen(false);
   });
 
   async function completeSignIn(result: LoginResult) {
@@ -76,16 +128,62 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
     }
   }
 
-  const verify = () => run(async () => completeSignIn(await verifyOtp(email.trim(), code.trim(), authConfig)));
-  const signInForReview = () => run(async () => completeSignIn(await reviewLogin(email.trim(), password)));
+  const verify = () => {
+    if (verification) return run(verification.flow, async () => {
+      let result: LoginResult;
+      try {
+        result = await verifyOtp(verification.email, code.trim(), authConfig);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 403 && (e.data.code === 'registration_pending' || e.message === pendingApprovalMessage)) {
+          setVerification((current) => current?.flow === verification.flow && current.email === verification.email
+            ? { ...current, pendingMessage: e.message } : current);
+        }
+        throw e;
+      }
+      await completeSignIn(result);
+    });
+  };
+  const signInForReview = () => run('review', async () => completeSignIn(await reviewLogin(reviewEmail.trim(), password)));
 
-  function changeMode(next: 'signin' | 'signup' | 'review') {
-    setMode(next);
-    setSent(false);
-    setCode('');
-    setPassword('');
-    setError('');
+  function sectionHeader(section: AuthSection, label: string) {
+    const expanded = expandedSection === section;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={{ expanded, disabled: busy }} disabled={busy}
+        onPress={() => {
+          if (section === 'signup' && !expanded && verification?.flow !== 'signup') { setCenters(null); setCentersError(''); }
+          if (expanded && verification?.flow === section && verification.pendingMessage) {
+            setVerification(null);
+            setCode('');
+            setError('');
+          }
+          setCentersOpen(false);
+          setExpandedSection(expanded ? null : section);
+        }}
+        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text accessibilityRole="header" style={[drawerStyles.sectionTitle, { flex: 1 }]}>{t(label)}</Text>
+        <ChevronDown color={theme.muted} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+      </Pressable>
+    );
   }
+
+  const verificationContent = verification && (
+    <>
+      {!verification.pendingMessage && <Text accessibilityRole="header" style={[drawerStyles.sectionTitle, { marginBottom: 14 }]}>{t('verifyTitle')}</Text>}
+      <Field label={t('email')} labelStyle={fieldLabelStyle} value={verification.email} editable={false} />
+      {verification.pendingMessage ? <ErrorText message={verification.pendingMessage} /> : (
+        <>
+          <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 12, lineHeight: 19 }}>{t('sent')}</Text>
+          <Field label={t('verify')} labelStyle={fieldLabelStyle} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={verify} />
+          <View style={{ gap: 8 }}>
+            <Button title={busy ? t('verifying') : t('verify')} onPress={verify} disabled={busy || !/^\d{6}$/.test(code.trim())} />
+            <Button title={t('differentEmail')} kind="secondary" onPress={() => { setVerification(null); setCode(''); setError(''); setRetryAt(null); }} disabled={busy} />
+            {enableRegistration && <Button title={t('resend')} kind="secondary" onPress={() => sendCode(verification.flow, verification.email)} disabled={busy} />}
+          </View>
+          <ErrorText message={errorSection === verification.flow ? displayError : ''} />
+        </>
+      )}
+    </>
+  );
 
   return (
     <DrawerThemeProvider theme={theme}>
@@ -94,52 +192,82 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
           <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: theme.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
             <CircleUserRound color={theme.primary} size={26} />
           </View>
-          <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '700', color: theme.text }}>{t('signedOut')}</Text>
-          {signedOutDescription ? <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 8 }}>{signedOutDescription}</Text> : null}
+          <Text accessibilityRole="header" style={drawerStyles.name}>{t('signedOut')}</Text>
+          {signedOutDescription ? <Text style={[drawerStyles.email, { lineHeight: 20, marginTop: 8 }]}>{signedOutDescription}</Text> : null}
         </View>
-        <View style={{ backgroundColor: theme.surface, borderRadius: 8, padding: 16, borderWidth: 1, borderColor: theme.border }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-            <LogIn color={theme.primary} size={18} />
-            <Text accessibilityRole="header" style={{ fontWeight: '700', color: theme.text, fontSize: 15 }}>{sent ? t('verifyTitle') : t(mode === 'signup' ? 'signUp' : mode === 'review' ? 'review' : 'signIn')}</Text>
+        <View style={sectionStyle}>
+          {sectionHeader('signin', 'signIn')}
+          {expandedSection === 'signin' && (
+            <View style={{ paddingBottom: 16 }}>
+              {verification?.flow === 'signin' ? verificationContent : (
+                <>
+                  <Field label={t('email')} labelStyle={fieldLabelStyle} value={signInEmail} onChangeText={setSignInEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                  <Button title={busy && errorSection === 'signin' ? t('sending') : t('send')} onPress={() => sendCode('signin', signInEmail)} disabled={busy || !signInEmail.includes('@')} />
+                  <ErrorText message={errorSection === 'signin' ? displayError : ''} />
+                </>
+              )}
+            </View>
+          )}
+        </View>
+        {enableRegistration && (
+          <View style={sectionStyle}>
+            {sectionHeader('signup', 'signUp')}
+            {expandedSection === 'signup' && (
+              <View style={{ paddingBottom: 16 }}>
+                {verification?.flow === 'signup' ? verificationContent : (
+                  <>
+                    <Field label={t('name')} labelStyle={fieldLabelStyle} value={name} onChangeText={setName} autoComplete="name" />
+                    <Field label={t('email')} labelStyle={fieldLabelStyle} value={signUpEmail} onChangeText={setSignUpEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                    <View style={{ marginBottom: 12 }}>
+                      <Text style={[styles.label, fieldLabelStyle]}>{t('center')}</Text>
+                      {centersError ? <><ErrorText message={centersError} /><Button title={t('retry')} kind="secondary" onPress={() => setCentersRevision((n) => n + 1)} /></> :
+                        centers === null ? <ActivityIndicator accessibilityLabel={t('loadingCenters')} color={theme.primary} /> :
+                          centers.length === 0 ? <Text style={{ color: theme.muted, fontSize: 12 }}>{t('noCenters')}</Text> : (
+                            <>
+                              <Pressable accessibilityRole="button" accessibilityLabel={selectedCenter ? `${t('center')}: ${selectedCenter.name}` : t('center')}
+                                accessibilityState={{ expanded: centersOpen, disabled: busy }} disabled={busy}
+                                onPress={() => setCentersOpen(!centersOpen)}
+                                style={{ minHeight: 44, borderWidth: 1, borderColor: theme.border, borderRadius: 6, backgroundColor: theme.surface, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                <Text numberOfLines={1} style={{ color: centerId === null ? theme.muted : theme.text, fontSize: 14, flex: 1 }}>
+                                  {selectedCenter?.name ?? t('center')}
+                                </Text>
+                                <ChevronDown color={theme.muted} size={16} />
+                              </Pressable>
+                              {centersOpen && (
+                                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 180, borderWidth: 1, borderColor: theme.border, borderRadius: 6, backgroundColor: theme.surface, marginTop: 4 }}>
+                                  {centers.map((center) => (
+                                    <Pressable key={center.id} accessibilityRole="radio" accessibilityState={{ checked: centerId === center.id, disabled: busy }} disabled={busy}
+                                      onPress={() => { setCenterId(center.id); setCentersOpen(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+                                      <Text style={{ color: centerId === center.id ? theme.primary : theme.text, fontSize: 14, fontWeight: centerId === center.id ? '700' : '400' }}>{center.name}</Text>
+                                    </Pressable>
+                                  ))}
+                                </ScrollView>
+                              )}
+                            </>
+                          )}
+                    </View>
+                    <Button title={busy && errorSection === 'signup' ? t('sending') : t('send')} onPress={() => sendCode('signup', signUpEmail)}
+                      disabled={busy || !signUpEmail.includes('@') || !name.trim() || !selectedCenter || centersError !== ''} />
+                    <ErrorText message={errorSection === 'signup' ? displayError : ''} />
+                  </>
+                )}
+              </View>
+            )}
           </View>
-          {(enableRegistration || authConfig?.enableReviewLogin) && !sent && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-              <Button title={t('signIn')} kind={mode === 'signin' ? 'primary' : 'secondary'} disabled={busy} onPress={() => changeMode('signin')} />
-              {enableRegistration && <Button title={t('signUp')} kind={mode === 'signup' ? 'primary' : 'secondary'} disabled={busy} onPress={() => changeMode('signup')} />}
-              {authConfig?.enableReviewLogin && <Button title={t('review')} kind={mode === 'review' ? 'primary' : 'secondary'} disabled={busy} onPress={() => changeMode('review')} />}
-            </View>
-          )}
-          {mode === 'signup' && !sent && <Field label={t('name')} value={name} onChangeText={setName} autoComplete="name" />}
-          <Field label={t('email')} value={email} onChangeText={setEmail} editable={!sent} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-          {mode === 'review' && <Field label={t('reviewPassword')} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" maxLength={1024} onSubmitEditing={signInForReview} />}
-          {mode === 'signup' && !sent && (
-            <View style={{ marginBottom: 12 }}>
-              <Text style={{ color: theme.text, marginBottom: 8 }}>{t('center')}</Text>
-              {centersError ? <><ErrorText message={centersError} /><Button title={t('retry')} kind="secondary" onPress={() => setCentersRevision((n) => n + 1)} /></> :
-                centers === null ? <ActivityIndicator accessibilityLabel={t('loadingCenters')} color={theme.primary} /> :
-                  centers.length === 0 ? <Text style={{ color: theme.muted }}>{t('noCenters')}</Text> :
-                    centers.map((center) => (
-                      <Pressable key={center.id} accessibilityRole="radio" accessibilityState={{ checked: centerId === center.id, disabled: busy }} disabled={busy} onPress={() => setCenterId(center.id)} style={{ paddingVertical: 10 }}>
-                        <Text style={{ color: centerId === center.id ? theme.primary : theme.text, fontWeight: centerId === center.id ? '700' : '400' }}>{center.name}</Text>
-                      </Pressable>
-                    ))}
-            </View>
-          )}
-          {sent ? (
-            <>
-              <Text style={{ color: theme.muted, marginBottom: 12, lineHeight: 19 }}>{t('sent')}</Text>
-              <Field label={t('verify')} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={verify} />
-              <Button title={busy ? t('verifying') : t('verify')} onPress={verify} disabled={busy || !/^\d{6}$/.test(code.trim())} />
-              <Button title={t('differentEmail')} kind="secondary" onPress={() => { setSent(false); setCode(''); setError(''); }} disabled={busy} />
-              {enableRegistration && <Button title={t('resend')} kind="secondary" onPress={sendCode} disabled={busy} />}
-            </>
-          ) : mode === 'review' ? (
-            <Button title={busy ? t('verifying') : t('reviewSignIn')} onPress={signInForReview} disabled={busy || !email.includes('@') || !password} />
-          ) : (
-            <Button title={busy ? t('sending') : t('send')} onPress={sendCode} disabled={busy || !email.includes('@') || (mode === 'signup' && (!name.trim() || centerId === null || centersError !== '' || centers === null))} />
-          )}
-          <ErrorText message={error} />
-        </View>
+        )}
+        {enableReviewLogin && (
+          <View style={sectionStyle}>
+            {sectionHeader('review', 'review')}
+            {expandedSection === 'review' && (
+              <View style={{ paddingBottom: 16 }}>
+                <Field label={t('email')} labelStyle={fieldLabelStyle} value={reviewEmail} onChangeText={setReviewEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
+                <Field label={t('reviewPassword')} labelStyle={fieldLabelStyle} value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" maxLength={1024} onSubmitEditing={signInForReview} />
+                <Button title={busy && errorSection === 'review' ? t('verifying') : t('reviewSignIn')} onPress={signInForReview} disabled={busy || !reviewEmail.includes('@') || !password} />
+                <ErrorText message={errorSection === 'review' ? displayError : ''} />
+              </View>
+            )}
+          </View>
+        )}
       </View>
     </DrawerThemeProvider>
   );

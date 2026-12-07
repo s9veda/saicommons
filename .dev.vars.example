@@ -1,4 +1,13 @@
-# Copy to src/api/.dev.vars for local Wrangler development; never commit real values.
+# Copy to .dev.vars for local development or .prod.vars for deployment.
+# Never commit real values.
+# Public app configuration. Use a URL reachable from the simulator or device;
+# localhost on a phone refers to the phone. Use HTTPS for deployed apps.
+# The client key must match a value in API_KEYS. Both values are bundled into
+# the app and must not contain server secrets.
+EXPO_PUBLIC_API_URL=http://localhost:8787
+EXPO_PUBLIC_API_KEY=replace-admin-web
+# Optional UI flag; set to true to test self-registration in the admin app.
+EXPO_PUBLIC_ENABLE_SELF_REGISTRATION=false
 # Required: long random secret for session signatures and OTP hashes. Changing it
 # invalidates existing sessions and outstanding OTPs.
 SESSION_SECRET=replace-with-a-long-random-secret
@@ -21,6 +30,13 @@ BREVO_API_KEY=
 # noreply@example.org and Sai Commons; configure a valid sender in production.
 BREVO_SENDER_EMAIL=noreply@example.org
 BREVO_SENDER_NAME=Sai Commons
+# OTP policy (positive integers). These defaults apply when a setting is omitted.
+# Request limits are shared across sign-in and sign-up.
+OTP_EMAIL_PER_MINUTE=1
+OTP_EMAIL_PER_HOUR=5
+OTP_IP_PER_HOUR=20
+OTP_TTL_MINUTES=10
+OTP_MAX_ATTEMPTS=5
 # Optional app-store review login, disabled unless all four values are set.
 # Reuse the Sai Bhajan Studio review email and password; keep the password secret.
 # The account must be a non-admin editor of exactly one dedicated demo center.
