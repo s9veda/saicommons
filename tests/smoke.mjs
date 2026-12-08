@@ -100,6 +100,30 @@ assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.
 assert.equal((await call('/v1/nope')).status, 404);
 assert.equal((await call('/v1/login', { method: 'GET' })).status, 405);
 
+// Request size is measured in bytes, including streamed and multibyte bodies.
+const prefix = '{"email":"size-test@example.org","extra":"';
+const suffix = '"}';
+const sizedBody = (bytes) => `${prefix}${'a'.repeat(bytes - prefix.length - suffix.length)}${suffix}`;
+const rawLogin = (body) => worker.fetch(new Request('https://auth.test/v1/login', {
+  method: 'POST', headers: { 'x-api-key': 'front-key', 'content-type': 'application/json' }, body, duplex: 'half',
+}), env);
+assert.equal((await rawLogin(sizedBody(8192))).status, 200);
+assert.equal((await rawLogin(sizedBody(8193))).status, 413);
+assert.equal((await rawLogin(`${prefix}${'é'.repeat(4100)}${suffix}`)).status, 413);
+let streamCancelled = false;
+let chunksRead = 0;
+const oversizedStream = new ReadableStream({
+  pull(controller) {
+    chunksRead++;
+    controller.enqueue(new Uint8Array(4096));
+    if (chunksRead === 10) controller.close();
+  },
+  cancel() { streamCancelled = true; },
+});
+assert.equal((await rawLogin(oversizedStream)).status, 413);
+assert.equal(streamCancelled, true);
+assert.ok(chunksRead < 10);
+
 // Centers (admin key): create, validate, duplicate, update
 assert.equal((await call('/v1/centers', { method: 'POST', body: { name: 'X' } })).status, 401, 'client key alone is not admin');
 assert.equal((await call('/v1/centers', { method: 'POST', body: { name: 'X' }, key: null, adminKey: 'wrong' })).status, 401);
@@ -315,6 +339,30 @@ const bad = good === '111111' ? '222222' : '111111';
 for (let i = 0; i < 5; i++) assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: bad } })).status, 400);
 assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: good } })).status, 400);
 
+// Exhausting an older code must not delete a replacement, even if the digits repeat.
+expire();
+assert.equal((await call('/v1/login', { body: { email: 'sai@example.org' } })).status, 200);
+const repeatedCode = lastCode();
+db.prepare("UPDATE otp_codes SET attempts = 4 WHERE email = 'sai@example.org'").run();
+beforeStatement = (sql) => {
+  if (!sql.startsWith('DELETE FROM otp_codes WHERE email = ?')) return;
+  beforeStatement = null;
+  const { code_hash: stored } = db.prepare("SELECT code_hash FROM otp_codes WHERE email = 'sai@example.org'").get();
+  db.prepare("UPDATE otp_codes SET code_hash = ?, attempts = 0 WHERE email = 'sai@example.org'")
+    .run(`replacement:${stored.split(':').at(-1)}`);
+};
+const wrongRepeatedCode = repeatedCode === '111111' ? '222222' : '111111';
+assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: wrongRepeatedCode } })).status, 400);
+assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: repeatedCode } })).status, 200);
+
+// Codes issued before per-issuance identifiers remain usable.
+expire();
+assert.equal((await call('/v1/login', { body: { email: 'sai@example.org' } })).status, 200);
+const legacyCode = lastCode();
+const { code_hash: issuedHash } = db.prepare("SELECT code_hash FROM otp_codes WHERE email = 'sai@example.org'").get();
+db.prepare("UPDATE otp_codes SET code_hash = ? WHERE email = 'sai@example.org'").run(issuedHash.split(':').at(-1));
+assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: legacyCode } })).status, 200);
+
 // Throttling: one per minute per email, five per hour; per-IP cap
 expire();
 assert.equal((await call('/v1/login', { body: { email: 'sai@example.org' } })).status, 200);
@@ -413,6 +461,16 @@ expire();
 failBrevo = true;
 assert.equal((await call('/v1/register', { body: { email: 'fail@example.org', name: 'F', associated_centers: [c1.id] } })).status, 503);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM otp_codes WHERE email = 'fail@example.org'").get().n, 0);
+beforeStatement = (sql) => {
+  if (!sql.startsWith('DELETE FROM otp_codes WHERE email = ?')) return;
+  beforeStatement = null;
+  const { code_hash: stored } = db.prepare("SELECT code_hash FROM otp_codes WHERE email = 'fail@example.org'").get();
+  db.prepare("UPDATE otp_codes SET code_hash = ? WHERE email = 'fail@example.org'")
+    .run(`replacement:${stored.split(':').at(-1)}`);
+};
+assert.equal((await call('/v1/register', { body: { email: 'fail@example.org', name: 'F', associated_centers: [c1.id] }, e: { ...env, OTP_EMAIL_PER_MINUTE: '2' } })).status, 503);
+assert.equal(db.prepare("SELECT COUNT(*) n FROM otp_codes WHERE email = 'fail@example.org'").get().n, 1);
+db.prepare("DELETE FROM otp_codes WHERE email = 'fail@example.org'").run();
 failBrevo = false;
 
 // Admin user CRUD and lock-out safeguards

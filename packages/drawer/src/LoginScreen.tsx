@@ -177,7 +177,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
           <View style={{ gap: 8 }}>
             <Button title={busy ? t('verifying') : t('verify')} onPress={verify} disabled={busy || !/^\d{6}$/.test(code.trim())} />
             <Button title={t('differentEmail')} kind="secondary" onPress={() => { setVerification(null); setCode(''); setError(''); setRetryAt(null); }} disabled={busy} />
-            {enableRegistration && <Button title={t('resend')} kind="secondary" onPress={() => sendCode(verification.flow, verification.email)} disabled={busy} />}
+            <Button title={t('resend')} kind="secondary" onPress={() => sendCode(verification.flow, verification.email)} disabled={busy} />
           </View>
           <ErrorText message={errorSection === verification.flow ? displayError : ''} />
         </>

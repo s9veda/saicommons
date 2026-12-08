@@ -53,8 +53,27 @@ export function normalizeEmail(value: unknown): string | null {
 export async function readJson(request: Request): Promise<Record<string, unknown>> {
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > MAX_BODY_BYTES) throw new HttpError(413, 'Request too large');
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'Request too large');
+  const reader = request.body?.getReader();
+  const bodyDecoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  if (reader) {
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_BODY_BYTES) {
+          await reader.cancel();
+          throw new HttpError(413, 'Request too large');
+        }
+        text += bodyDecoder.decode(value, { stream: true });
+      }
+      text += bodyDecoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+  }
   try {
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;

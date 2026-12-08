@@ -278,37 +278,6 @@ from the repository root and provide the value at the prompt.
 
 The Worker has no Wrangler `routes`; expose it at a hostname (e.g. `auth.s9veda.org`) or behind a proxy path that strips its prefix. Paths are rooted at `/v1`.
 
-## Importing Supabase user profiles
-
-Export the Supabase application `users` table as a local CSV with `id` and `name`
-columns; `email` is optional and an empty value or `NULL` means no email. The
-importer adds unmatched profiles to the Sai Commons Turso database as regular
-viewers in center ID `2`. Confirm that center exists first. It does not import
-Supabase passwords, active OTPs, or sessions. The importer supports user schemas
-both with and without `name_key`.
-
-Run the importer from this repository with
-`SAICOMMONS_TURSO_DATABASE_URL` and `SAICOMMONS_TURSO_AUTH_TOKEN` set for the
-Sai Commons database:
-
-```sh
-node scripts/import-supabase-users.mjs --users /private/path/users.csv
-node scripts/import-supabase-users.mjs --users /private/path/users.csv --apply
-```
-
-The script checks normalized email and fuzzy name matches, but never merges on
-its own. For every suggested duplicate it asks you to confirm the existing
-account. A confirmed match keeps its Sai Commons ID and replaces its name with
-the Supabase name; other profile fields are unchanged. When there is no match,
-the importer creates a viewer using the Supabase ID and center 2. If a candidate
-is shown but none is correct, choose the create option; an exact-email collision
-must be confirmed or resolved rather than duplicated. The `--apply` run
-requires a final `IMPORT` confirmation; without it, the script only performs a dry run. A
-successful import writes only the old and resolved user IDs to
-`.migration-data/supabase-user-id-map.csv`; keep that file private and do not
-commit it. The import is transactional; if a write fails, no mapping file is
-finalized.
-
 ## Validation
 
 ```sh
@@ -319,7 +288,6 @@ node --test scripts/scripts.test.mjs packages/drawer/src/*.test.mjs src/web/App.
 node --test tests/database-preflight.test.mjs
 npm run smoke
 ./scripts/build-web.sh
-node --test scripts/supabase-user-import.test.mjs
 ```
 
 The app typecheck uses a larger Node stack because `npm run typecheck:app`

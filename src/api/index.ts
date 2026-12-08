@@ -118,14 +118,16 @@ async function reserveOtpSlot(env: Env, request: Request, email: string, client:
 async function issueOtp(env: Env, email: string, purpose: 'register' | 'login', profile: Profile | null, config: OtpConfig): Promise<boolean> {
   const code = randomOtp();
   const now = Date.now();
+  // Distinguish reissued codes even when their six digits happen to match.
+  const codeHash = `${crypto.randomUUID()}:${await hmacHex(env.SESSION_SECRET!, `${email}:${code}`)}`;
   await query(env, `INSERT INTO otp_codes (email, code_hash, purpose, profile, attempts, expires_at, created_at)
     VALUES (?, ?, ?, ?, 0, ?, ?)
     ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, purpose = excluded.purpose,
       profile = excluded.profile, attempts = 0, expires_at = excluded.expires_at, created_at = excluded.created_at`,
-  [email, await hmacHex(env.SESSION_SECRET!, `${email}:${code}`), purpose, profile ? JSON.stringify(profile) : null,
+  [email, codeHash, purpose, profile ? JSON.stringify(profile) : null,
     new Date(now + config.ttlMinutes * 60_000).toISOString(), new Date(now).toISOString()]);
   const sent = await sendOtpEmail(env, email, code, config.ttlMinutes);
-  if (!sent) await query(env, 'DELETE FROM otp_codes WHERE email = ?', [email]);
+  if (!sent) await query(env, 'DELETE FROM otp_codes WHERE email = ? AND code_hash = ?', [email, codeHash]);
   return sent;
 }
 
@@ -262,11 +264,13 @@ async function verifyOtp({ request, env, client }: Ctx): Promise<Response> {
   const otp = rows[0];
   if (!otp) throw invalid;
   const expected = await hmacHex(env.SESSION_SECRET!, `${email}:${code}`);
-  if (!equalHex(expected, String(otp.code_hash))) {
-    if (Number(otp.attempts) >= config.maxAttempts) await query(env, 'DELETE FROM otp_codes WHERE email = ?', [email]);
+  const storedHash = String(otp.code_hash);
+  const digest = storedHash.slice(storedHash.lastIndexOf(':') + 1);
+  if (!equalHex(expected, digest)) {
+    if (Number(otp.attempts) >= config.maxAttempts) await query(env, 'DELETE FROM otp_codes WHERE email = ? AND code_hash = ?', [email, storedHash]);
     throw invalid;
   }
-  const consumed = await query(env, 'DELETE FROM otp_codes WHERE email = ? AND code_hash = ?', [email, expected]);
+  const consumed = await query(env, 'DELETE FROM otp_codes WHERE email = ? AND code_hash = ?', [email, storedHash]);
   if (consumed.changes === 0) throw invalid;
 
   const now = new Date().toISOString();

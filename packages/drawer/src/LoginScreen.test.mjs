@@ -314,6 +314,28 @@ test('sign-in verification and resend use the email that received the code', asy
   assert.deepEqual(signedIn, ['user']);
 });
 
+test('sign-in can resend a code when registration is disabled', async () => {
+  const states = [];
+  let index = 0;
+  const calls = [];
+  const react = {
+    useState(initial) {
+      const current = index++;
+      if (!(current in states)) states[current] = initial;
+      return [states[current], (value) => { states[current] = typeof value === 'function' ? value(states[current]) : value; }];
+    },
+    useEffect() {},
+  };
+  const modules = { ...dependencies, react, './api': { ApiError: Error, login: async (email) => { calls.push(email); } } };
+  const result = {};
+  vm.runInNewContext(compiled, { exports: result, Error, require: (name) => modules[name] });
+  const render = () => { index = 0; return walk(result.LoginScreen({ enableRegistration: false, onSignedIn() {} })); };
+  render().find((item) => item?.type === 'Field' && item.props.label === 'Email').props.onChangeText('test@example.test');
+  await render().find((item) => item?.type === 'Button' && item.props.title === 'Send sign-in code').props.onPress();
+  await render().find((item) => item?.type === 'Button' && item.props.title === 'Resend code').props.onPress();
+  assert.deepEqual(calls, ['test@example.test', 'test@example.test']);
+});
+
 test('pending sign-in removes verification controls until the section is reopened', async () => {
   const states = [];
   let index = 0;
