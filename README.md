@@ -40,8 +40,8 @@ and `EXPO_PUBLIC_API_KEY` in `env/.dev.vars` to the API URL and the matching
 example `http://localhost:8081`, in `ALLOWED_ORIGINS`.
 
 If the web app says it cannot reach the server, check the browser console
-and Network tab. A CORS preflight rejected with 403 means the exact browser
-origin is not in the API Worker's `ALLOWED_ORIGINS`. Expo may choose another
+and Network tab. A CORS preflight rejected with 403 means the browser origin
+is not permitted by the API Worker's `ALLOWED_ORIGINS`. Expo may choose another
 port when 8081 is occupied, so add the origin shown in the address bar (for
 example `http://localhost:8082`); `localhost` and `127.0.0.1` are different
 origins. For a deployed Worker, update its `ALLOWED_ORIGINS` secret, retaining
@@ -101,7 +101,7 @@ moving them. Scripts do not fall back to the old root locations.
 | `SESSION_SECRET` | Required long random secret for signing sessions and hashing OTPs. Changing it invalidates existing sessions and outstanding OTPs. |
 | `API_KEYS` | Comma-separated `client=key` pairs for app clients. Use a distinct key for each client; clients send the key value in `X-API-Key`. Without a valid entry, client requests are rejected. |
 | `ADMIN_API_KEY` | Server-to-server secret for administrative operations. Keep it separate from `SESSION_SECRET` and out of apps. |
-| `ALLOWED_ORIGINS` | Comma-separated exact browser origins, including scheme and port. Empty means requests with an `Origin` are rejected; requests without one are not restricted by this setting. |
+| `ALLOWED_ORIGINS` | Comma-separated browser origins or supported wildcard patterns, including scheme and port. Empty means requests with an `Origin` are rejected; requests without one are not restricted by this setting. |
 | `TURSO_DATABASE_URL` | Required Turso database URL, for example `libsql://...`. |
 | `TURSO_AUTH_TOKEN` | Required Turso authentication token; scope it to the database. |
 | `BREVO_API_KEY` | Brevo email API key. If empty, OTPs are logged instead of emailed, including in production; always configure it for production. |
@@ -123,6 +123,15 @@ sign-up and do not change Brevo's own account limits. A code's lifetime is
 fixed when issued; changes to the attempt limit apply to outstanding codes.
 Restart the local API after changing `env/.dev.vars`, or deploy the API after
 changing `env/.prod.vars`. Review-login limits are separate.
+
+`ALLOWED_ORIGINS` supports wildcard ports such as `http://localhost:*` (any
+port, including the default) and wildcard subdomains such as
+`https://*.s9veda.org` (the bare domain and one subdomain level, not nested
+subdomains). A wildcard subdomain may also specify a port or `:*`. Schemes and
+non-wildcard ports must match. Invalid wildcard patterns do not match and are
+logged when evaluated; a standalone `*` is not supported. Use these patterns
+only for domains you trust: CORS is not authentication and does not replace
+API authorization.
 
 App launch commands load `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_KEY`, and the
 optional `EXPO_PUBLIC_ENABLE_SELF_REGISTRATION` from `env/.dev.vars`; production

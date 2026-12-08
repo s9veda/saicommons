@@ -6,8 +6,8 @@ node_modules/
 !.env.vars.example
 .prod.vars
 .prod.vars.*
-.migration-data/
 .expo/
+session/
 dist/
 expo-env.d.ts
 *.tsbuildinfo

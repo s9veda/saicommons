@@ -97,6 +97,53 @@ assert.equal((await call('/v1/login', { body: { email: 'a@b.org' }, headers: { o
 const preflight = await call('/v1/login', { method: 'OPTIONS', key: null, headers: { origin: 'https://app.example.org' } });
 assert.equal(preflight.status, 204);
 assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.example.org');
+
+const wildcardEnv = { ...env, ALLOWED_ORIGINS: 'https://app.example.org, http://localhost:*, https://*.s9veda.org' };
+for (const origin of [
+  'https://app.example.org', 'http://localhost', 'http://localhost:8081', 'http://localhost:65535',
+  'https://s9veda.org', 'https://app.s9veda.org',
+]) {
+  const response = await call('/v1/login', { method: 'OPTIONS', headers: { origin }, e: wildcardEnv });
+  assert.equal(response.status, 204, origin);
+  assert.equal(response.headers.get('access-control-allow-origin'), origin);
+  assert.equal(response.headers.get('vary'), 'Origin');
+}
+for (const origin of [
+  'https://localhost:8081', 'http://localhost.evil.org:8081', 'http://127.0.0.1:8081',
+  'http://app.s9veda.org', 'https://nested.app.s9veda.org', 'https://evil-s9veda.org',
+  'https://s9veda.org.evil.org', 'https://app.s9veda.org:444', 'https://app.s9veda.org/path',
+  'https://user@app.s9veda.org', 'null',
+]) {
+  const response = await call('/v1/login', { method: 'OPTIONS', headers: { origin }, e: wildcardEnv });
+  assert.equal(response.status, 403, origin);
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+}
+const allowedRequest = await call('/v1/login', { method: 'GET', headers: { origin: 'https://app.s9veda.org' }, e: wildcardEnv });
+assert.equal(allowedRequest.status, 405);
+assert.equal(allowedRequest.headers.get('access-control-allow-origin'), 'https://app.s9veda.org');
+const portEnv = { ...env, ALLOWED_ORIGINS: 'https://*.s9veda.org:8443' };
+assert.equal((await call('/v1/login', { method: 'OPTIONS', headers: { origin: 'https://app.s9veda.org:8443' }, e: portEnv })).status, 204);
+assert.equal((await call('/v1/login', { method: 'OPTIONS', headers: { origin: 'https://app.s9veda.org' }, e: portEnv })).status, 403);
+const anyPortEnv = { ...env, ALLOWED_ORIGINS: 'https://*.s9veda.org:*' };
+assert.equal((await call('/v1/login', { method: 'OPTIONS', headers: { origin: 'https://s9veda.org:8443' }, e: anyPortEnv })).status, 204);
+assert.equal((await call('/v1/login', { method: 'OPTIONS', headers: { origin: 'https://app.s9veda.org' }, e: anyPortEnv })).status, 204);
+assert.equal((await call('/v1/login', { method: 'OPTIONS', headers: { origin: 'https://nested.app.s9veda.org:8443' }, e: anyPortEnv })).status, 403);
+const defaultPortEnv = { ...env, ALLOWED_ORIGINS: 'https://*.s9veda.org:443' };
+assert.equal((await call('/v1/login', { method: 'OPTIONS', headers: { origin: 'https://app.s9veda.org' }, e: defaultPortEnv })).status, 204);
+const originalConsoleError = console.error;
+const configErrors = [];
+try {
+  console.error = (...args) => configErrors.push(args);
+  for (const pattern of ['*', 'https://*s9veda.org', 'https://*.*.s9veda.org', 'https://*.s9veda.org/path', 'http://localhost:*:80', 'https://*.s9veda.org:99999']) {
+    const response = await call('/v1/login', {
+      method: 'OPTIONS', headers: { origin: 'https://app.s9veda.org' }, e: { ...env, ALLOWED_ORIGINS: pattern },
+    });
+    assert.equal(response.status, 403, pattern);
+  }
+} finally {
+  console.error = originalConsoleError;
+}
+assert.equal(configErrors.length, 6);
 assert.equal((await call('/v1/nope')).status, 404);
 assert.equal((await call('/v1/login', { method: 'GET' })).status, 405);
 

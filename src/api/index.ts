@@ -57,8 +57,49 @@ function randomOtp(): string {
   do crypto.getRandomValues(value); while (value[0] >= limit);
   return String(100_000 + value[0] % 900_000);
 }
-function allowedOrigins(env: Env): string[] {
-  return (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+function matchesWildcardOrigin(pattern: string, origin: string): boolean {
+  const match = /^(https?):\/\/(\*\.)?([a-z0-9.-]+)(?::(\*|[0-9]+))?$/i.exec(pattern);
+  const hostname = match?.[3].toLowerCase();
+  const labels = hostname?.split('.');
+  const validLabels = labels?.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+  const port = match?.[4];
+  if (!match || !hostname || hostname.length > 253 || !validLabels || (!match[2] && port !== '*')
+    || (port && port !== '*' && (port.length > 5 || Number(port) > 65535))) {
+    console.error('Invalid wildcard pattern in ALLOWED_ORIGINS:', pattern);
+    return false;
+  }
+
+  let allowed: URL;
+  try {
+    allowed = new URL(`${match[1]}://${hostname}${port && port !== '*' ? `:${port}` : ''}`);
+  } catch {
+    console.error('Invalid wildcard pattern in ALLOWED_ORIGINS:', pattern);
+    return false;
+  }
+  if (allowed.hostname !== hostname) {
+    console.error('Invalid wildcard pattern in ALLOWED_ORIGINS:', pattern);
+    return false;
+  }
+
+  let requested: URL;
+  try {
+    requested = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (requested.origin !== origin || requested.protocol !== allowed.protocol
+    || (port !== '*' && requested.port !== allowed.port)) return false;
+  if (requested.hostname === hostname) return true;
+  if (!match[2] || !requested.hostname.endsWith(`.${hostname}`)) return false;
+  const subdomain = requested.hostname.slice(0, -hostname.length - 1);
+  return subdomain.length > 0 && !subdomain.includes('.');
+}
+
+function isAllowedOrigin(env: Env, origin: string): boolean {
+  return (env.ALLOWED_ORIGINS ?? '').split(',').some((entry) => {
+    const pattern = entry.trim();
+    return pattern.includes('*') ? matchesWildcardOrigin(pattern, origin) : pattern === origin;
+  });
 }
 
 async function sendOtpEmail(env: Env, email: string, code: string, ttlMinutes: number): Promise<boolean> {
@@ -422,7 +463,7 @@ export default {
     const origin = request.headers.get('origin');
     let cors: Record<string, string> = {};
     if (origin) {
-      if (!allowedOrigins(env).includes(origin)) return json(403, { error: 'Origin not allowed' });
+      if (!isAllowedOrigin(env, origin)) return json(403, { error: 'Origin not allowed' });
       cors = { 'access-control-allow-origin': origin, 'access-control-expose-headers': 'Retry-After', vary: 'Origin' };
     }
     if (request.method === 'OPTIONS') {
