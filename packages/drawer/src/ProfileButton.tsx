@@ -3,9 +3,11 @@ import { Pressable, View, StyleSheet } from 'react-native';
 import { CircleUserRound } from 'lucide-react-native';
 import type { User, ProfileButtonProps, DrawerTheme } from './types';
 import { defaultTheme } from './theme';
+import { useDrawerTranslation } from './LanguageContext';
 
 export function ProfileButton({ user, onPress, theme }: ProfileButtonProps) {
   const resolvedTheme = { ...defaultTheme, ...theme };
+  const t = useDrawerTranslation();
   
   const styleObj = StyleSheet.create({
     profileButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#426756', alignItems: 'center', justifyContent: 'center' },
@@ -15,7 +17,7 @@ export function ProfileButton({ user, onPress, theme }: ProfileButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={user ? 'Open profile' : 'Sign in or view profile'}
+      accessibilityLabel={user ? t('openProfile') : t('signInOrProfile')}
       onPress={onPress}
       style={styleObj.profileButton}
     >

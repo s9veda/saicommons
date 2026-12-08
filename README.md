@@ -71,6 +71,11 @@ center editors can manage users in their assigned centers. Provision the first
 administrator through the server-to-server
 admin API using `ADMIN_API_KEY`; do not put that key in the app.
 
+The profile drawer offers English, Spanish, Hindi, French, Italian, Russian,
+Telugu, and Tamil. System language is the default; a manual selection is saved
+locally on the device or browser, not in the account. Unsupported device
+languages fall back to English. API error messages may still appear in English.
+
 For native development, add separate `admin-ios` and `admin-android` entries
 to `API_KEYS` and configure each build with its matching client key. Set
 `EXPO_PUBLIC_API_URL` to an address reachable from the emulator or device;
@@ -147,7 +152,7 @@ For production builds, `env/.prod.vars.web`, `env/.prod.vars.ios`, and
 app's public settings. The API deployment continues to use `env/.prod.vars` alone.
 
 The web privacy policy is served without requiring sign-in. Its source is
-`src/public/privacy.html`; the app links to `/privacy.html` (Cloudflare Pages
+`src/public/privacy.html`; the app links to `/privacy.html` (Cloudflare
 redirects that to `/privacy`). Update it when data handling or service
 providers change.
 
@@ -160,7 +165,7 @@ Worker secrets with `npx wrangler secret put NAME --config src/api/wrangler.json
 (replace `NAME` with each setting name). Configure `REVIEW_LOGIN_CLIENTS` with
 the actual Admin client IDs already present in `API_KEYS`, including the web
 client ID if web review access is needed. The client ID is the name on the
-left side of the `API_KEYS` entry, not necessarily the Pages project name.
+left side of the `API_KEYS` entry, not necessarily the web Worker name.
 
 Create a dedicated demo center containing only synthetic data, and create the
 review account with the configured email as an editor of **only** that center.
@@ -220,7 +225,7 @@ invoked by absolute path from another working directory.
 | `scripts/launch-android.sh` | Build and run the Android app locally |
 | `scripts/build-web.sh` | Export web to `src/dist` |
 | `scripts/build-ios.sh`, `scripts/build-android.sh` | Build with the EAS production profile |
-| `scripts/deploy-web.sh` | Build and deploy to Cloudflare Pages project `saicommons-web` |
+| `scripts/deploy-web.sh` | Build and deploy to Cloudflare Worker `saicommons-web` |
 | `scripts/deploy-ios.sh`, `scripts/deploy-android.sh` | Submit a build with EAS |
 | `scripts/deploy-api.sh` | Deploy the API Worker with secrets from `env/.prod.vars` |
 | `scripts/database-preflight.mjs` | Read-only integrity checks; with `--apply`, atomically install the user-integrity migration |
@@ -256,15 +261,28 @@ build/submit commands may download the latest EAS CLI through `npx`.
 
 Web exports use the public app settings in `env/.prod.vars`, overridden by
 `env/.prod.vars.web` when present. They are embedded during the local export;
-Pages secrets cannot change the already-built app.
-Web deployment builds `src/dist` and publishes it to the `saicommons-web`
-Cloudflare Pages project; it requires Wrangler authentication. API deployment
+Worker secrets cannot change the already-built app. Web deployment builds
+`src/dist` and publishes it as static assets to the `saicommons-web` Worker;
+it requires Wrangler authentication. The API remains a separate Worker.
+For a web Worker without a same-origin API proxy, set `EXPO_PUBLIC_API_URL`
+to the API's HTTPS URL and allow the web origin in the API's `ALLOWED_ORIGINS`.
+The `workers.dev` test address is a different origin from the custom domain.
+
+To migrate `saicommons.s9veda.org` from Pages, first deploy and verify the
+Worker at its `workers.dev` address. Record the current Pages custom-domain and
+DNS settings for rollback. Then follow Cloudflare's
+[Pages-to-Workers migration guide](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/)
+to move the custom domain and verify it; the cutover can interrupt traffic.
+Keep the Pages project until the new deployment is verified. No custom domain
+is attached automatically by this configuration.
+
+API deployment
 uses `src/api/wrangler.jsonc` and requires `env/.prod.vars` in
 dotenv `KEY=value` format. Every entry is deployed as a secret; omitted existing
 secrets are retained. Values are read from the file without environment-variable
 expansion or overrides. `--dry-run` skips the file and does not upload secrets.
 Local `env/.dev.vars` is not uploaded, and neither deployment script copies API
-secrets to Pages.
+secrets to the web Worker.
 
 ## App configuration
 

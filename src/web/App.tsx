@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api, apiConfig, loadToken, setToken, type User } from './src/api';
-import { Button, ErrorText, defaultTheme as colors, ProfileButton, ProfileDrawer, DrawerThemeProvider, configureApi, createTheme } from '@saicommons/drawer';
+import { Button, ErrorText, defaultTheme as colors, ProfileButton, ProfileDrawer, DrawerThemeProvider, DrawerLanguageProvider, configureApi, createTheme, createTranslator, useDrawerTranslation, useLanguagePreference } from '@saicommons/drawer';
+import { getDeviceLanguages, readLanguagePreference, writeLanguagePreference } from './language';
 
 configureApi(apiConfig);
 
@@ -24,19 +25,28 @@ const appTheme = createTheme({
 });
 
 export default function App() {
+  const { loadError, ...language } = useLanguagePreference(getDeviceLanguages, readLanguagePreference, writeLanguagePreference);
+  const t = createTranslator(language.locale);
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.lang = language.locale;
+  }, [language.locale]);
+
   return (
     <SafeAreaProvider>
       <LucideProvider>
         <DrawerThemeProvider theme={appTheme}>
-          <AdminApp />
+          <DrawerLanguageProvider locale={language.locale}>
+            <AdminApp language={{ ...language, error: loadError ? t('preferenceLoadError') : undefined }} />
+          </DrawerLanguageProvider>
         </DrawerThemeProvider>
       </LucideProvider>
     </SafeAreaProvider>
   );
 }
 
-function AdminApp() {
+function AdminApp({ language }: { language: import('@saicommons/drawer').LanguageSettings }) {
   const insets = useSafeAreaInsets();
+  const t = useDrawerTranslation();
   const enableRegistration = process.env.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION === 'true';
   const [me, setMe] = useState<User | null>(null);
   const [booting, setBooting] = useState(true);
@@ -84,19 +94,19 @@ function AdminApp() {
   if (booting) {
     content = <ActivityIndicator style={{ marginTop: 80 }} />;
   } else if (restoreError) {
-    content = <View style={{ padding: 24 }}><ErrorText message={restoreError} /><Button title="Retry" onPress={() => void restore()} /></View>;
+    content = <View style={{ padding: 24 }}><ErrorText message={restoreError} /><Button title={t('retry')} onPress={() => void restore()} /></View>;
   } else if (!me) {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-        <Text style={{ color: colors.muted, marginBottom: 16 }}>Sign in to access your account.</Text>
-        <View style={{ alignSelf: 'flex-start' }}><Button title="Sign in" onPress={() => setProfileOpen(true)} /></View>
+        <Text style={{ color: colors.muted, marginBottom: 16 }}>{t('signedOutDescription')}</Text>
+        <View style={{ alignSelf: 'flex-start' }}><Button title={t('signIn')} onPress={() => setProfileOpen(true)} /></View>
       </View>
     );
   } else {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
         <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 24, fontWeight: '700', textAlign: 'center' }}>
-          Welcome to the Admin app. You are signed in.
+          {t('welcome')}
         </Text>
       </View>
     );
@@ -126,7 +136,7 @@ function AdminApp() {
         {Platform.OS === 'web' && (
           <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
             <Text style={{ color: colors.muted }}>
-              {React.createElement('a', { href: '/privacy.html', style: { color: 'inherit', font: 'inherit' } }, 'Privacy policy')}
+              {React.createElement('a', { href: '/privacy.html', style: { color: 'inherit', font: 'inherit' } }, t('privacy'))}
             </Text>
           </View>
         )}
@@ -137,9 +147,8 @@ function AdminApp() {
           enableManagement
           enableRegistration={enableRegistration}
           onManagementChanged={refreshAfterManagement}
-          signedOutDescription={enableRegistration
-            ? 'Sign up to request approval. You can sign in once your account is approved.'
-            : 'Sign in to access your account.'}
+          language={language}
+          signedOutDescription={t(enableRegistration ? 'registrationDescription' : 'signedOutDescription')}
           authConfig={{ enableReviewLogin: true, enableReviewLoginOnWeb: true }} />
       )}
     </View>

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { languageMocks } from '../test-utils.mjs';
 
 const source = readFileSync(new URL('./ProfileButton.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
@@ -10,6 +11,7 @@ const compiled = ts.transpileModule(source, {
 }).outputText;
 const element = (type, props) => ({ type, props });
 const dependencies = {
+  ...languageMocks,
   react: {},
   'react/jsx-runtime': { jsx: element, jsxs: element },
   'react-native': { Pressable: 'Pressable', View: 'View', StyleSheet: { create: (styles) => styles } },

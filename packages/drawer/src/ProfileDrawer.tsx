@@ -12,6 +12,9 @@ import { getDrawerStyles } from './DrawerStyles';
 import { api, ApiError, type Center } from './api';
 import { ManagementView } from './ManagementView';
 import { renderDefaultHeader, renderUserIdentity, renderDefaultAccessSection, renderCenterAccessSection, renderManagementButton, renderSignOutButton, renderErrorText } from './DrawerRender';
+import { DrawerLanguageProvider } from './LanguageContext';
+import { LanguageSelector } from './LanguageSelector';
+import { createTranslator } from './translations';
 
 export function ProfileDrawer({ 
   visible, 
@@ -30,6 +33,7 @@ export function ProfileDrawer({
   enableRegistration,
   translateAuth,
   signedOutFooter,
+  language,
 }: ProfileDrawerProps) {
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(390, width * 0.9);
@@ -40,6 +44,7 @@ export function ProfileDrawer({
   const [centerState, setCenterState] = useState<{ userId: string; centers: Center[]; loading: boolean; error: string } | null>(null);
   const [centersRevision, setCentersRevision] = useState(0);
   const hasCustomContent = !!signedInContent;
+  const t = createTranslator(language?.locale ?? 'en');
 
   const inheritedTheme = useDrawerTheme();
   const theme = themeOverride ? createTheme({ ...inheritedTheme, ...themeOverride }) : inheritedTheme;
@@ -55,7 +60,7 @@ export function ProfileDrawer({
     void api.centers().then((result) => {
       if (active) setCenterState({ userId: user.id, centers: result, loading: false, error: '' });
     }).catch((e: unknown) => {
-      if (active) setCenterState({ userId: user.id, centers: [], loading: false, error: e instanceof ApiError ? e.message : 'Failed to load centers.' });
+      if (active) setCenterState({ userId: user.id, centers: [], loading: false, error: e instanceof ApiError ? e.message : t('loadCentersError') });
     });
     return () => { active = false; };
   }, [visible, user, hasCustomContent, centersRevision]);
@@ -79,7 +84,7 @@ export function ProfileDrawer({
     try {
       await onSignOut();
     } catch {
-      setError('Could not clear the saved session. Please try again.');
+      setError(t('clearSessionError'));
     } finally {
       setBusy(false);
     }
@@ -91,8 +96,8 @@ export function ProfileDrawer({
   const canManageCenters = !!user?.is_admin;
   const needsCenters = !!user && !user.is_admin && (user.editor_for.length > 0 || user.associated_centers.length > 0);
   const currentCenters = needsCenters && centerState?.userId === user?.id ? centerState : null;
-
   return (
+    <DrawerLanguageProvider locale={language?.locale ?? 'en'}>
     <DrawerThemeProvider theme={theme}>
       <Modal visible={visible} transparent animationType="none" presentationStyle="overFullScreen" statusBarTranslucent onRequestClose={management ? () => setManagement(null) : close}>
         <StatusBar style="dark" />
@@ -103,35 +108,36 @@ export function ProfileDrawer({
             </SafeAreaView>
           ) : (
           <View style={styles.root}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close profile drawer" onPress={close} style={StyleSheet.absoluteFill} />
+            <Pressable accessibilityRole="button" accessibilityLabel={t('closeProfile')} onPress={close} style={StyleSheet.absoluteFill} />
             <Animated.View style={[
               styles.drawer,
               { width: drawerWidth, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [drawerWidth, 0] }) }] }
             ]}>
               <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1 }}>
                 <View style={styles.header}>
-                  {headerContent ? headerContent : renderDefaultHeader(styles, colors, close, busy)}
+                  {headerContent ? headerContent : renderDefaultHeader(styles, colors, close, busy, t)}
                 </View>
                 <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
                   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+                    {language && <LanguageSelector {...language} />}
                     {user ? (
                       <>
-                        {renderUserIdentity(styles, colors, user)}
+                        {renderUserIdentity(styles, colors, user, t)}
                         {signedInContent ? signedInContent : (
                           <>
-                            {renderDefaultAccessSection(styles, colors, user)}
-                            {renderCenterAccessSection(styles, colors, user, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.name])), needsCenters && (currentCenters?.loading ?? true), currentCenters?.error ?? '', () => setCentersRevision((value) => value + 1))}
+                            {renderDefaultAccessSection(styles, colors, user, t)}
+                            {renderCenterAccessSection(styles, colors, user, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.name])), needsCenters && (currentCenters?.loading ?? true), currentCenters?.error ?? '', () => setCentersRevision((value) => value + 1), t)}
                           </>
                         )}
                         {enableManagement && canManageCenters && (
-                          renderManagementButton(styles, colors, 'centers', () => setManagement('centers'))
+                          renderManagementButton(styles, colors, 'centers', () => setManagement('centers'), t)
                         )}
                         {enableManagement && canManageUsers && (
                           <>
-                            {renderManagementButton(styles, colors, 'users', () => setManagement('users'))}
+                            {renderManagementButton(styles, colors, 'users', () => setManagement('users'), t)}
                           </>
                         )}
-                        {renderSignOutButton(styles, colors, signOut, busy)}
+                        {renderSignOutButton(styles, colors, signOut, busy, t)}
                         {renderErrorText(styles, colors, error)}
                       </>
                     ) : signedOutContent ? (
@@ -151,5 +157,6 @@ export function ProfileDrawer({
         </SafeAreaProvider>
       </Modal>
     </DrawerThemeProvider>
+    </DrawerLanguageProvider>
   );
 }

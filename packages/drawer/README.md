@@ -107,6 +107,25 @@ returns a valid `Retry-After` in seconds. Translators should provide the
 `retryCountdown` label with a `{time}` placeholder (for example,
 `Try again in {time}.`).
 
+### Language
+
+The drawer includes English, Spanish, Hindi, French, Italian, Russian, Telugu,
+and Tamil. Pass `language={{ locale, preference, onChange }}` to
+`ProfileDrawer` to show the selector. `preference` is `system` or a supported
+locale, while `locale` is the currently resolved language. Without this prop
+the drawer stays in English and does not display a selector. Wrap other shared
+components in `DrawerLanguageProvider` to translate them as well.
+
+`useLanguagePreference` accepts stable functions for reading device language
+tags and reading and writing the preference. It resolves device languages in
+order, falls back to English, refreshes after foregrounding, and reports read
+failures through `loadError`; the selector reports write failures. Hosts supply
+their own storage and device-locale adapters, and should display
+`preferenceLoadError` when `loadError` is true. The preference is local to the
+installation, not synchronized with the user account. Host-specific strings
+belong in the host app. API-provided error messages remain in the language
+returned by the server.
+
 Hosts using the Sai Commons API can set `authConfig.enableReviewLogin` to offer
 the optional app-store review sign-in on iOS and Android. To show it on web as
 well, also set `authConfig.enableReviewLoginOnWeb` to `true`. Both options are

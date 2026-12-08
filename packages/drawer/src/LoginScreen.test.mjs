@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { languageMocks } from '../test-utils.mjs';
 
 const source = readFileSync(new URL('./LoginScreen.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
@@ -12,6 +13,7 @@ const element = (type, props) => ({ type, props });
 const platform = { OS: 'ios' };
 const drawerStyles = { name: { fontSize: 16 }, email: { fontSize: 12 }, sectionTitle: { fontSize: 13 } };
 const dependencies = {
+  ...languageMocks,
   react: { useState: (initial) => [initial, () => {}], useEffect: () => {} },
   'react/jsx-runtime': { jsx: element, jsxs: element },
   'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', Platform: platform },

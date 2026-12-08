@@ -3,5 +3,5 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 "$ROOT/scripts/build-web.sh"
-cd "$ROOT/src/web"
-exec npx wrangler pages deploy ../dist --project-name saicommons-web "$@"
+cd "$ROOT"
+exec npx wrangler deploy --config src/web/wrangler.jsonc "$@"

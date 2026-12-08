@@ -76,6 +76,8 @@ export interface ProfileDrawerProps {
   translateAuth?: (key: string) => string;
   /** Additional content shown after the signed-out form. */
   signedOutFooter?: React.ReactNode;
+  /** Show the shared language selector using the host application's preference. */
+  language?: import('./LanguageSelector').LanguageSettings;
 }
 
 /** Props for LoginScreen component */

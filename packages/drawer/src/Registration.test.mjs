@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { languageMocks } from '../test-utils.mjs';
 
 const element = (type, props) => ({ type, props });
 const walk = (node) => Array.isArray(node) ? node.flatMap(walk) :
@@ -50,6 +51,7 @@ for (const platform of ['web', 'ios', 'android']) test(`registration requires a 
     setToken: async (token) => { tokens.push(token); },
   };
   const modules = {
+    ...languageMocks,
     react, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator', Platform: { OS: platform } },
     'lucide-react-native': { ChevronDown: 'ChevronDown', CircleUserRound: 'CircleUserRound', LogIn: 'LogIn' },

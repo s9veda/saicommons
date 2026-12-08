@@ -10,21 +10,21 @@ import { DrawerThemeProvider, useDrawerTheme } from './Context';
 import { createTheme } from './theme';
 import { getDrawerStyles } from './DrawerStyles';
 import { createStyles } from './ui';
+import { useDrawerTranslation } from './LanguageContext';
+import type { TranslationKey } from './translations';
 
 const fieldLabelStyle = { fontSize: 12 };
 type AuthSection = 'signin' | 'signup' | 'review';
 const pendingApprovalMessage = 'Your registration is awaiting admin approval. You will be able to sign in once it is approved.';
 
-const labels: Record<string, string> = {
-  signedOut: 'Signed out', signIn: 'Sign in', signUp: 'Sign up', name: 'Full name',
-  email: 'Email', center: 'Select a center', loadingCenters: 'Loading centers...',
-  noCenters: 'No centers are available.', retry: 'Retry', send: 'Send sign-in code', sending: 'Sending...',
-  verify: 'Verify code', verifying: 'Verifying...', differentEmail: 'Use a different email',
-  resend: 'Resend code', sent: 'If this email belongs to a registered account, a 6-digit code was sent.',
-  genericError: 'Something went wrong', verifyTitle: 'Verify your code',
-  review: 'App store review access', reviewPassword: 'Review password', reviewSignIn: 'Sign in for review',
-  retryCountdown: 'Try again in {time}.',
-};
+const authKeys = {
+  signedOut: 'signedOut', signIn: 'signIn', signUp: 'signUp', name: 'fullName',
+  email: 'email', center: 'selectCenter', loadingCenters: 'loadingCenters',
+  noCenters: 'noCentersAvailable', retry: 'retry', send: 'sendCode', sending: 'sending',
+  verify: 'verifyCode', verifying: 'verifying', differentEmail: 'differentEmail',
+  resend: 'resend', sent: 'codeSent', genericError: 'genericError', verifyTitle: 'verifyTitle',
+  review: 'review', reviewPassword: 'reviewPassword', reviewSignIn: 'reviewSignIn',
+} as const satisfies Record<string, TranslationKey>;
 
 export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, signedOutDescription, enableRegistration = false, translateAuth }: LoginScreenProps) {
   const [signInEmail, setSignInEmail] = useState('');
@@ -46,10 +46,11 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   const [clock, setClock] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const inheritedTheme = useDrawerTheme();
+  const translate = useDrawerTranslation();
   const theme = themeOverride ? createTheme({ ...inheritedTheme, ...themeOverride }) : inheritedTheme;
   const drawerStyles = getDrawerStyles(theme);
   const styles = createStyles(theme);
-  const t = (key: string) => translateAuth ? translateAuth(key) : labels[key];
+  const t = (key: keyof typeof authKeys) => translateAuth ? translateAuth(key) : translate(authKeys[key]);
   const enableReviewLogin = authConfig?.enableReviewLogin === true
     && (Platform.OS === 'ios' || Platform.OS === 'android' || (Platform.OS === 'web' && authConfig.enableReviewLoginOnWeb === true));
   const selectedCenter = centers?.find((center) => center.id === centerId);
@@ -57,9 +58,9 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   const remaining = retryAt === null ? null : Math.max(0, Math.ceil((retryAt - clock) / 1000));
   const countdown = remaining === null ? '' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
   const retryLabel = remaining !== null && remaining > 0 ? translateAuth?.('retryCountdown') : undefined;
-  const countdownLabel = retryLabel && retryLabel !== 'retryCountdown' ? retryLabel : labels.retryCountdown;
+  const countdownLabel = retryLabel && retryLabel !== 'retryCountdown' ? retryLabel.replace('{time}', countdown) : translate('retryCountdown', { time: countdown });
   const countdownError = error === 'Too many requests. Try again later.' ? 'Too many requests.' : error;
-  const displayError = remaining === null ? error : remaining > 0 ? `${countdownError} ${countdownLabel.replace('{time}', countdown)}` : '';
+  const displayError = remaining === null ? error : remaining > 0 ? `${countdownError} ${countdownLabel}` : '';
 
   useEffect(() => {
     if (retryAt === null) return;
@@ -145,7 +146,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   };
   const signInForReview = () => run('review', async () => completeSignIn(await reviewLogin(reviewEmail.trim(), password)));
 
-  function sectionHeader(section: AuthSection, label: string) {
+  function sectionHeader(section: AuthSection, label: keyof typeof authKeys) {
     const expanded = expandedSection === section;
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={{ expanded, disabled: busy }} disabled={busy}

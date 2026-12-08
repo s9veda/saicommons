@@ -6,6 +6,7 @@ import type { User } from './types';
 import { CentersScreen } from './CentersScreen';
 import { UsersScreen } from './UsersScreen';
 import { useDrawerTheme } from './Context';
+import { useDrawerTranslation } from './LanguageContext';
 
 export function canManageManagementSection(section: 'centers' | 'users', user: User): boolean {
   return section === 'centers' ? user.is_admin : user.is_admin || user.editor_for.length > 0;
@@ -18,6 +19,7 @@ export function ManagementView({ section, user, onBack, onChanged }: {
   onChanged?: () => void | Promise<void>;
 }) {
   const theme = useDrawerTheme();
+  const t = useDrawerTranslation();
   const [centers, setCenters] = useState<Center[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,10 +33,10 @@ export function ManagementView({ section, user, onBack, onChanged }: {
       setUsers(nextUsers);
       setError('');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Failed to load management data.');
+      setError(e instanceof ApiError ? e.message : t('managementLoadError'));
       throw e;
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!canManageSection) return;
@@ -51,19 +53,19 @@ export function ManagementView({ section, user, onBack, onChanged }: {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to profile" onPress={onBack} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('backToProfile')} onPress={onBack} hitSlop={8}>
           <ArrowLeft color={theme.text} size={22} />
         </Pressable>
         <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>
-          {section === 'centers' ? 'Manage centers' : 'Manage users'}
+          {t(section === 'centers' ? 'manageCenters' : 'manageUsers')}
         </Text>
       </View>
       {!canManageSection ? (
-        <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>You do not have permission to manage this section.</Text>
+        <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>{t('noManagementPermission')}</Text>
       ) : error ? <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>{error}</Text> : null}
       {canManageSection && (loading ? <ActivityIndicator style={{ marginTop: 32 }} /> : error && centers.length === 0 && users.length === 0 ? (
         <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void reload().catch(() => {}).finally(() => setLoading(false)); }} style={{ padding: 16 }}>
-          <Text style={{ color: theme.primary }}>Retry</Text>
+          <Text style={{ color: theme.primary }}>{t('retry')}</Text>
         </Pressable>
       ) : section === 'centers' ? (
         <CentersScreen centers={centers} users={users} reload={reloadAfterChange} />

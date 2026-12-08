@@ -45,6 +45,11 @@ export {
 } from './ui';
 
 export { Button } from './Button';
+export { DrawerLanguageProvider, useDrawerTranslation } from './LanguageContext';
+export { LanguageSelector, type LanguageSettings } from './LanguageSelector';
+export { useLanguagePreference } from './useLanguagePreference';
+export { SUPPORTED_LOCALES, LOCALE_NAMES, isLocale, resolveDeviceLocale, type Locale, type LanguagePreference } from './locales';
+export { translate, createTranslator, type Translate, type TranslationKey } from './translations';
 export { AddButton } from './AddButton';
 export { Field } from './Field';
 export { ManagementHeader } from './ManagementHeader';

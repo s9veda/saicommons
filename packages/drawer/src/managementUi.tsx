@@ -3,6 +3,8 @@ import { Check as CheckIcon, Pencil, Trash2, X } from 'lucide-react-native';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useDrawerTheme } from './Context';
 import { createStyles } from './ui';
+import { useDrawerTranslation } from './LanguageContext';
+import { createTranslator, type Translate } from './translations';
 
 export { Button } from './Button';
 export { AddButton } from './AddButton';
@@ -55,23 +57,24 @@ export function RowActions({ name, onEdit, onDelete, onApprove, onReject }: {
 }) {
   const colors = useDrawerTheme();
   const styles = createStyles(colors);
+  const t = useDrawerTranslation();
   return (
     <View style={styles.rowActions}>
-      {onApprove && <Pressable accessibilityRole="button" accessibilityLabel={`Approve ${name}`} onPress={onApprove} style={styles.rowAction}>
+      {onApprove && <Pressable accessibilityRole="button" accessibilityLabel={t('approveNamed', { name })} onPress={onApprove} style={styles.rowAction}>
         <CheckIcon color={colors.primary} size={17} />
-        <Text style={styles.rowActionText}>Approve</Text>
+        <Text style={styles.rowActionText}>{t('approve')}</Text>
       </Pressable>}
-      {onReject && <Pressable accessibilityRole="button" accessibilityLabel={`Reject ${name}`} onPress={onReject} style={styles.rowAction}>
+      {onReject && <Pressable accessibilityRole="button" accessibilityLabel={t('rejectNamed', { name })} onPress={onReject} style={styles.rowAction}>
         <X color={colors.danger} size={17} />
-        <Text style={[styles.rowActionText, { color: colors.danger }]}>Reject</Text>
+        <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('reject')}</Text>
       </Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${name}`} onPress={onEdit} style={styles.rowAction}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('editNamed', { name })} onPress={onEdit} style={styles.rowAction}>
         <Pencil color={colors.primary} size={16} />
-        <Text style={styles.rowActionText}>Edit</Text>
+        <Text style={styles.rowActionText}>{t('edit')}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${name}`} onPress={onDelete} style={styles.rowAction}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('deleteNamed', { name })} onPress={onDelete} style={styles.rowAction}>
         <Trash2 color={colors.danger} size={17} />
-        <Text style={[styles.rowActionText, { color: colors.danger }]}>Delete</Text>
+        <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('delete')}</Text>
       </Pressable>
     </View>
   );
@@ -84,14 +87,15 @@ export function Badge({ label, color }: { label: string; color: string }) {
 
 export function FormModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const styles = createStyles(useDrawerTheme());
+  const t = useDrawerTranslation();
   return (
     <Modal transparent animationType={Platform.OS === 'web' ? 'fade' : 'slide'} onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined} style={styles.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close form" onPress={onClose} style={StyleSheet.absoluteFill} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('closeForm')} onPress={onClose} style={StyleSheet.absoluteFill} />
         <View style={styles.dialog}>
           <View style={styles.dialogHeader}>
             <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={onClose} hitSlop={8} style={styles.closeButton}>
               <Text style={styles.closeText}>×</Text>
             </Pressable>
           </View>
@@ -103,11 +107,11 @@ export function FormModal({ title, onClose, children }: { title: string; onClose
 }
 
 /** Alert.alert has no button support on web, so use window.confirm there. */
-export function confirmAction(message: string): Promise<boolean> {
+export function confirmAction(message: string, t: Translate = createTranslator('en')): Promise<boolean> {
   if (Platform.OS === 'web') return Promise.resolve(window.confirm(message));
-  return new Promise((resolve) => Alert.alert('Confirm', message, [
-    { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-    { text: 'OK', onPress: () => resolve(true) },
+  return new Promise((resolve) => Alert.alert(t('confirm'), message, [
+    { text: t('cancel'), style: 'cancel', onPress: () => resolve(false) },
+    { text: t('ok'), onPress: () => resolve(true) },
   ]));
 }
 

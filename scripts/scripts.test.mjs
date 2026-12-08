@@ -171,13 +171,13 @@ require('node:fs').appendFileSync(process.env.MOCK_LOG, JSON.stringify(process.a
 });
 
 test('web deployment builds first, forwards arguments, and stops on build failure', () => {
-  const result = runScript('deploy-web.sh', ['--branch', 'preview']);
+  const result = runScript('deploy-web.sh', ['--dry-run']);
   assert.equal(result.status, 0);
   assert.deepEqual(result.calls.map((call) => call.command), ['npm', 'npx']);
   assert.deepEqual(result.calls[1], {
     command: 'npx',
-    args: ['wrangler', 'pages', 'deploy', '../dist', '--project-name', 'saicommons-web', '--branch', 'preview'],
-    cwd: join(root, 'src', 'web'),
+    args: ['wrangler', 'deploy', '--config', 'src/web/wrangler.jsonc', '--dry-run'],
+    cwd: root,
   });
   const failure = runScript('deploy-web.sh', [], true);
   assert.notEqual(failure.status, 0);
