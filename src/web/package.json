@@ -22,10 +22,10 @@
   },
   "scripts": {
     "start": "node ../../scripts/app-env.mjs .dev.vars expo start",
-    "android": "node ../../scripts/app-env.mjs .dev.vars expo start --android",
-    "ios": "node ../../scripts/app-env.mjs .dev.vars expo start --ios",
-    "web": "node ../../scripts/app-env.mjs .dev.vars expo start --web",
-    "build-web": "node ../../scripts/app-env.mjs .prod.vars expo export -p web",
+    "android": "node ../../scripts/app-env.mjs .dev.vars --platform android expo start --android",
+    "ios": "node ../../scripts/app-env.mjs .dev.vars --platform ios expo start --ios",
+    "web": "node ../../scripts/app-env.mjs .dev.vars --platform web expo start --web",
+    "build-web": "node ../../scripts/app-env.mjs .prod.vars --platform web expo export -p web",
     "typecheck": "tsc --noEmit"
   },
   "private": true

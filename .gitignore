@@ -1,17 +1,12 @@
 node_modules/
 .wrangler/
+# Keep vars files ignored in both env/ and legacy locations.
 .dev.vars
 .dev.vars.*
-!.dev.vars.example
-.prod.vars
-.prod.vars.*
+!.env.vars.example
 .prod.vars
 .prod.vars.*
 .migration-data/
-.env
-.env.*
-.env*.local
-!.env.example
 .expo/
 dist/
 expo-env.d.ts

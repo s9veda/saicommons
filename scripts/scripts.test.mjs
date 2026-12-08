@@ -45,19 +45,106 @@ test('launch scripts and web build use the shared app and forward arguments', ()
   }
 });
 
-test('native build and deployment use EAS production profiles', () => {
+test('native submissions use EAS production profiles', () => {
   const eas = JSON.parse(readFileSync(join(root, 'src', 'eas.json'), 'utf8'));
   assert.equal(eas.build.production.environment, 'production');
   assert.equal(eas.build.production.env.EXPO_NO_DOTENV, '1');
   for (const platform of ['ios', 'android']) {
-    for (const [prefix, action] of [['build', 'build'], ['deploy', 'submit']]) {
-      const result = runScript(`${prefix}-${platform}.sh`, ['--non-interactive']);
-      assert.equal(result.status, 0);
-      assert.deepEqual(result.calls[0], {
-        command: 'npx', args: ['eas-cli@latest', action, '--platform', platform, '--profile', 'production', '--non-interactive'],
-        cwd: join(root, 'src'),
-      });
+    const result = runScript(`deploy-${platform}.sh`, ['--non-interactive']);
+    assert.equal(result.status, 0);
+    assert.deepEqual(result.calls[0], {
+      command: 'npx', args: ['eas-cli@latest', 'submit', '--platform', platform, '--profile', 'production', '--non-interactive'],
+      cwd: join(root, 'src'),
+    });
+  }
+});
+
+test('native builds upload only the selected app settings before starting EAS', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'saicommons-native-build-'));
+  try {
+    mkdirSync(join(dir, 'scripts'));
+    mkdirSync(join(dir, 'src'));
+    mkdirSync(join(dir, 'bin'));
+    mkdirSync(join(dir, 'env'));
+    for (const file of ['app-env.mjs', 'upload-native-config.mjs', 'build-ios.sh', 'build-android.sh']) {
+      copyFileSync(join(root, 'scripts', file), join(dir, 'scripts', file));
     }
+    writeFileSync(join(dir, 'env', '.prod.vars'), 'EXPO_PUBLIC_API_URL=https://api.example.test\nEXPO_PUBLIC_API_KEY=default-key\nWORKER_ONLY=server-secret\n');
+    writeFileSync(join(dir, 'env', '.prod.vars.ios'), 'EXPO_PUBLIC_API_KEY=ios-key\n');
+    writeFileSync(join(dir, 'env', '.prod.vars.android'), 'EXPO_PUBLIC_API_KEY=android-key\nEXPO_PUBLIC_ENABLE_SELF_REGISTRATION=true\n');
+    const log = join(dir, 'calls');
+    writeFileSync(join(dir, 'bin', 'npx'), `#!/usr/bin/env node
+require('node:fs').appendFileSync(process.env.MOCK_LOG, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }) + '\\n');
+if (process.env.MOCK_FAIL_UPLOAD && process.argv[3] === 'env:set') process.exit(1);
+`, { mode: 0o755 });
+    const env = { ...process.env, PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, MOCK_LOG: log };
+    for (const platform of ['ios', 'android']) {
+      writeFileSync(log, '');
+      const result = spawnSync(join(dir, 'scripts', `build-${platform}.sh`), ['--non-interactive'], { cwd: tmpdir(), encoding: 'utf8', env });
+      assert.equal(result.status, 0, result.stderr);
+      const calls = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+      assert.equal(calls.length, 2);
+      assert.deepEqual(calls[0].args.slice(0, 9), [
+        'eas-cli@latest', 'env:set', '--environment', 'production', '--scope', 'project',
+        '--name', `SAICOMMONS_${platform.toUpperCase()}_APP_CONFIG`, '--value',
+      ]);
+      assert.deepEqual(JSON.parse(calls[0].args[9]), {
+        EXPO_PUBLIC_API_URL: 'https://api.example.test',
+        EXPO_PUBLIC_API_KEY: `${platform}-key`,
+        EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: platform === 'android' ? 'true' : '',
+      });
+      assert.deepEqual(calls[0].args.slice(10), ['--visibility', 'secret', '--non-interactive']);
+      assert.deepEqual(calls[1].args, ['eas-cli@latest', 'build', '--platform', platform, '--profile', 'production', '--non-interactive']);
+      assert.equal(calls[0].cwd, realpathSync(join(dir, 'src')));
+    }
+    writeFileSync(log, '');
+    const failed = spawnSync(join(dir, 'scripts', 'build-ios.sh'), [], { encoding: 'utf8', env: { ...env, MOCK_FAIL_UPLOAD: '1' } });
+    assert.notEqual(failed.status, 0);
+    assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 1);
+    writeFileSync(log, '');
+    const override = spawnSync(join(dir, 'scripts', 'build-ios.sh'), ['--profile', 'preview'], { encoding: 'utf8', env });
+    assert.notEqual(override.status, 0);
+    assert.equal(readFileSync(log, 'utf8'), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('EAS build hook selects and validates the platform configuration', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'saicommons-eas-hook-'));
+  try {
+    const log = join(dir, 'calls');
+    writeFileSync(join(dir, 'set-env'), `#!/usr/bin/env node
+require('node:fs').appendFileSync(process.env.MOCK_LOG, JSON.stringify(process.argv.slice(2)) + '\\n');
+`, { mode: 0o755 });
+    const config = (key) => JSON.stringify({
+      EXPO_PUBLIC_API_URL: `https://${key}.example.test`,
+      EXPO_PUBLIC_API_KEY: key,
+      EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: 'false',
+    });
+    const env = {
+      ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`, MOCK_LOG: log, EAS_BUILD: 'true',
+      SAICOMMONS_IOS_APP_CONFIG: config('ios'), SAICOMMONS_ANDROID_APP_CONFIG: config('android'),
+    };
+    for (const platform of ['ios', 'android']) {
+      writeFileSync(log, '');
+      const result = spawnSync('node', [join(root, 'src', 'eas-app-env.cjs')], { encoding: 'utf8', env: { ...env, EAS_BUILD_PLATFORM: platform } });
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)), [
+        ['EXPO_PUBLIC_API_URL', `https://${platform}.example.test`],
+        ['EXPO_PUBLIC_API_KEY', platform],
+        ['EXPO_PUBLIC_ENABLE_SELF_REGISTRATION', 'false'],
+      ]);
+    }
+    writeFileSync(log, '');
+    const invalid = spawnSync('node', [join(root, 'src', 'eas-app-env.cjs')], {
+      encoding: 'utf8', env: { ...env, EAS_BUILD_PLATFORM: 'ios', SAICOMMONS_IOS_APP_CONFIG: '{}' },
+    });
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stderr, /invalid app configuration/);
+    assert.equal(readFileSync(log, 'utf8'), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -84,12 +171,14 @@ test('API deployment uses the Worker config without uploading local secrets', ()
   }]);
 });
 
-test('local API launch loads root development variables and forwards options', () => {
+test('local API launch loads development variables from env and forwards options', () => {
   const dir = mkdtempSync(join(tmpdir(), 'saicommons-api-launch-'));
   try {
     mkdirSync(join(dir, 'scripts'));
     mkdirSync(join(dir, 'bin'));
+    mkdirSync(join(dir, 'env'));
     copyFileSync(join(root, 'scripts', 'launch-api.sh'), join(dir, 'scripts', 'launch-api.sh'));
+    writeFileSync(join(dir, '.dev.vars'), 'EXAMPLE_SECRET=legacy\n');
     const log = join(dir, 'calls');
     writeFileSync(join(dir, 'bin', 'npx'), `#!/usr/bin/env node
 require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }));
@@ -101,13 +190,13 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({ args: pr
 
     const missing = run();
     assert.notEqual(missing.status, 0);
-    assert.match(missing.stderr, /readable \.dev\.vars/);
+    assert.match(missing.stderr, /readable env\/\.dev\.vars/);
     assert.equal(existsSync(log), false);
 
-    writeFileSync(join(dir, '.dev.vars'), 'EXAMPLE_SECRET=example\n');
+    writeFileSync(join(dir, 'env', '.dev.vars'), 'EXAMPLE_SECRET=example\n');
     assert.equal(run().status, 0);
     assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')), {
-      args: ['wrangler', 'dev', '--config', 'src/api/wrangler.jsonc', '--env-file', join(dir, '.dev.vars'), '--port', '9999'],
+      args: ['wrangler', 'dev', '--config', 'src/api/wrangler.jsonc', '--env-file', join(dir, 'env', '.dev.vars'), '--port', '9999'],
       cwd: realpathSync(dir),
     });
   } finally {
@@ -121,11 +210,17 @@ test('app commands select the vars file and pass only public app settings', () =
     mkdirSync(join(dir, 'scripts'));
     mkdirSync(join(dir, 'src', 'web'), { recursive: true });
     mkdirSync(join(dir, 'bin'));
+    mkdirSync(join(dir, 'env'));
     copyFileSync(join(root, 'scripts', 'app-env.mjs'), join(dir, 'scripts', 'app-env.mjs'));
     copyFileSync(join(root, 'src', 'package.json'), join(dir, 'src', 'package.json'));
     copyFileSync(join(root, 'src', 'web', 'package.json'), join(dir, 'src', 'web', 'package.json'));
-    writeFileSync(join(dir, '.dev.vars'), 'EXPO_PUBLIC_API_URL=http://localhost:8787\nEXPO_PUBLIC_API_KEY=dev-key\nEXPO_PUBLIC_ENABLE_SELF_REGISTRATION=true\nWORKER_ONLY=server-secret\n');
-    writeFileSync(join(dir, '.prod.vars'), 'EXPO_PUBLIC_API_URL=https://api.example.test\nEXPO_PUBLIC_API_KEY=prod-key\nWORKER_ONLY=server-secret\n');
+    writeFileSync(join(dir, '.dev.vars'), 'EXPO_PUBLIC_API_URL=https://legacy.example.test\nEXPO_PUBLIC_API_KEY=legacy-key\n');
+    writeFileSync(join(dir, '.prod.vars'), 'EXPO_PUBLIC_API_URL=https://legacy.example.test\nEXPO_PUBLIC_API_KEY=legacy-key\n');
+    writeFileSync(join(dir, 'env', '.dev.vars'), 'EXPO_PUBLIC_API_URL=http://localhost:8787\nEXPO_PUBLIC_API_KEY=dev-key\nEXPO_PUBLIC_ENABLE_SELF_REGISTRATION=true\nWORKER_ONLY=server-secret\n');
+    writeFileSync(join(dir, 'env', '.dev.vars.web'), 'EXPO_PUBLIC_API_KEY=web-key\nWORKER_ONLY=other-secret\n');
+    writeFileSync(join(dir, 'env', '.dev.vars.android'), 'EXPO_PUBLIC_API_URL=http://10.0.2.2:8787\nEXPO_PUBLIC_API_KEY=android-key\nEXPO_PUBLIC_ENABLE_SELF_REGISTRATION=false\n');
+    writeFileSync(join(dir, 'env', '.prod.vars'), 'EXPO_PUBLIC_API_URL=https://api.example.test\nEXPO_PUBLIC_API_KEY=prod-key\nWORKER_ONLY=server-secret\n');
+    writeFileSync(join(dir, 'env', '.prod.vars.web'), 'EXPO_PUBLIC_API_KEY=prod-web-key\n');
     const log = join(dir, 'calls');
     writeFileSync(join(dir, 'bin', 'expo'), `#!/usr/bin/env node
 require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
@@ -142,11 +237,15 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
     };
     delete env.WORKER_ONLY;
     for (const [project, script, expectedArgs, url, key, registration] of [
-      ['src', 'web', ['start', '--web', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
+      ['src', 'start', ['start', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
+      ['src', 'web', ['start', '--web', '--port', '9999'], 'http://localhost:8787', 'web-key', 'true'],
       ['src', 'ios', ['run:ios', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
-      ['src', 'build-web', ['export', '-p', 'web', '--output-dir', 'dist', '--port', '9999'], 'https://api.example.test', 'prod-key', ''],
-      ['src/web', 'web', ['start', '--web', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
-      ['src/web', 'build-web', ['export', '-p', 'web', '--port', '9999'], 'https://api.example.test', 'prod-key', ''],
+      ['src', 'android', ['run:android', '--port', '9999'], 'http://10.0.2.2:8787', 'android-key', 'false'],
+      ['src', 'build-web', ['export', '-p', 'web', '--output-dir', 'dist', '--port', '9999'], 'https://api.example.test', 'prod-web-key', ''],
+      ['src/web', 'web', ['start', '--web', '--port', '9999'], 'http://localhost:8787', 'web-key', 'true'],
+      ['src/web', 'ios', ['start', '--ios', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
+      ['src/web', 'android', ['start', '--android', '--port', '9999'], 'http://10.0.2.2:8787', 'android-key', 'false'],
+      ['src/web', 'build-web', ['export', '-p', 'web', '--port', '9999'], 'https://api.example.test', 'prod-web-key', ''],
     ]) {
       const result = spawnSync('npm', ['--prefix', join(dir, project), 'run', script, '--', '--port', '9999'], {
         cwd: tmpdir(), encoding: 'utf8', env,
@@ -157,15 +256,28 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
       });
     }
 
-    writeFileSync(join(dir, '.dev.vars'), 'EXPO_PUBLIC_API_URL=http://localhost:8787\n');
+    writeFileSync(join(dir, 'env', '.dev.vars'), 'EXPO_PUBLIC_API_URL=http://localhost:8787\n');
+    writeFileSync(join(dir, 'env', '.dev.vars.ios'), 'EXPO_PUBLIC_API_KEY=ios-key\n');
+    const ios = spawnSync('npm', ['--prefix', join(dir, 'src'), 'run', 'ios'], { encoding: 'utf8', env });
+    assert.equal(ios.status, 0, ios.stderr);
+    assert.equal(JSON.parse(readFileSync(log, 'utf8')).key, 'ios-key');
+
+    writeFileSync(join(dir, 'env', '.dev.vars'), 'EXPO_PUBLIC_API_URL=http://localhost:8787\nEXPO_PUBLIC_API_KEY=dev-key\n');
+    writeFileSync(join(dir, 'env', '.dev.vars.web'), 'EXPO_PUBLIC_API_KEY=\n');
     const invalid = spawnSync('npm', ['--prefix', join(dir, 'src'), 'run', 'web'], { encoding: 'utf8', env });
     assert.notEqual(invalid.status, 0);
     assert.match(invalid.stderr, /nonempty EXPO_PUBLIC_API_KEY/);
 
-    rmSync(join(dir, '.prod.vars'));
+    rmSync(join(dir, 'env', '.dev.vars.ios'));
+    mkdirSync(join(dir, 'env', '.dev.vars.ios'));
+    const unreadable = spawnSync('npm', ['--prefix', join(dir, 'src'), 'run', 'ios'], { encoding: 'utf8', env });
+    assert.notEqual(unreadable.status, 0);
+    assert.match(unreadable.stderr, /Cannot read env\/\.dev\.vars\.ios/);
+
+    rmSync(join(dir, 'env', '.prod.vars'));
     const missing = spawnSync('npm', ['--prefix', join(dir, 'src'), 'run', 'build-web'], { encoding: 'utf8', env });
     assert.notEqual(missing.status, 0);
-    assert.match(missing.stderr, /Cannot read \.prod\.vars/);
+    assert.match(missing.stderr, /Cannot read env\/\.prod\.vars/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -176,7 +288,9 @@ test('API deployment attaches production variables as secrets without expanding 
   try {
     mkdirSync(join(dir, 'scripts'));
     mkdirSync(join(dir, 'bin'));
+    mkdirSync(join(dir, 'env'));
     copyFileSync(join(root, 'scripts', 'deploy-api.sh'), join(dir, 'scripts', 'deploy-api.sh'));
+    writeFileSync(join(dir, '.prod.vars'), 'EXAMPLE_SECRET=legacy\n');
     const log = join(dir, 'calls');
     writeFileSync(join(dir, 'bin', 'npx'), `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -191,14 +305,14 @@ fs.writeFileSync(process.env.MOCK_LOG, JSON.stringify({ args, secrets }));
 
     const missing = run();
     assert.notEqual(missing.status, 0);
-    assert.match(missing.stderr, /readable \.prod\.vars/);
+    assert.match(missing.stderr, /readable env\/\.prod\.vars/);
     assert.equal(existsSync(log), false);
 
     const dryRun = run(['--dry-run']);
     assert.equal(dryRun.status, 0);
     assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')).args, ['wrangler', 'deploy', '--config', 'src/api/wrangler.jsonc', '--dry-run']);
 
-    writeFileSync(join(dir, '.prod.vars'), 'EXAMPLE_SECRET="literal$VALUE"\nSECOND=value\n');
+    writeFileSync(join(dir, 'env', '.prod.vars'), 'EXAMPLE_SECRET="literal$VALUE"\nSECOND=value\n');
     const deployed = run(['--env', 'staging']);
     assert.equal(deployed.status, 0, deployed.stderr);
     const invocation = JSON.parse(readFileSync(log, 'utf8'));
@@ -206,7 +320,7 @@ fs.writeFileSync(process.env.MOCK_LOG, JSON.stringify({ args, secrets }));
     assert.deepEqual(invocation.secrets, { EXAMPLE_SECRET: 'literal$VALUE', SECOND: 'value' });
     assert.doesNotMatch(deployed.stdout + deployed.stderr, /literal\$VALUE/);
 
-    writeFileSync(join(dir, '.prod.vars'), '# no variables\n');
+    writeFileSync(join(dir, 'env', '.prod.vars'), '# no variables\n');
     const empty = run();
     assert.notEqual(empty.status, 0);
     assert.match(empty.stderr, /contains no variables/);

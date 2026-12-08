@@ -5,11 +5,12 @@
   "main": "index.ts",
   "scripts": {
     "start": "node ../scripts/app-env.mjs .dev.vars expo start",
-    "ios": "node ../scripts/app-env.mjs .dev.vars expo run:ios",
-    "android": "node ../scripts/app-env.mjs .dev.vars expo run:android",
-    "web": "node ../scripts/app-env.mjs .dev.vars expo start --web",
+    "ios": "node ../scripts/app-env.mjs .dev.vars --platform ios expo run:ios",
+    "android": "node ../scripts/app-env.mjs .dev.vars --platform android expo run:android",
+    "web": "node ../scripts/app-env.mjs .dev.vars --platform web expo start --web",
     "typecheck": "tsc --noEmit -p web/tsconfig.json",
-    "build-web": "node ../scripts/app-env.mjs .prod.vars expo export -p web --output-dir dist",
+    "build-web": "node ../scripts/app-env.mjs .prod.vars --platform web expo export -p web --output-dir dist",
+    "eas-build-post-install": "node eas-app-env.cjs",
     "deploy": "../scripts/deploy-web.sh"
   },
   "dependencies": {
