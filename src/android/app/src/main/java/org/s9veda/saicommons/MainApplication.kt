@@ -1,4 +1,4 @@
-package org.s9veda.saicommons.admin
+package org.s9veda.saicommons
 
 import android.app.Application
 import android.content.res.Configuration

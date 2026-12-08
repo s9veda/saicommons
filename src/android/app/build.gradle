@@ -87,9 +87,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'org.s9veda.saicommons.admin'
+    namespace 'org.s9veda.saicommons'
     defaultConfig {
-        applicationId 'org.s9veda.saicommons.admin'
+        applicationId 'org.s9veda.saicommons'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

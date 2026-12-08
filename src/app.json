@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Sai Commons Admin",
-    "slug": "saicommons-admin",
+    "name": "Sai Commons",
+    "slug": "saicommons",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./web/assets/icon.png",
@@ -11,10 +11,10 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.s9veda.saicommons.admin"
+      "bundleIdentifier": "org.s9veda.saicommons"
     },
     "android": {
-      "package": "org.s9veda.saicommons.admin",
+      "package": "org.s9veda.saicommons",
       "adaptiveIcon": {
         "backgroundColor": "#F7F4EC",
         "foregroundImage": "./web/assets/android-icon-foreground.png",
@@ -27,8 +27,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "16d82538-76a9-4323-ae00-bc6ff98e4f69"
+        "projectId": "e6b2f1c1-2746-4446-af79-a24a7615105a"
       }
-    }
+    },
+    "owner": "s9veda"
   }
 }

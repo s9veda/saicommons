@@ -1,4 +1,4 @@
-package org.s9veda.saicommons.admin
+package org.s9veda.saicommons
 
 import android.os.Build
 import android.os.Bundle

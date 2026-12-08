@@ -8,6 +8,28 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
+test('checked-in native projects use the Expo app identity', () => {
+  const { expo } = JSON.parse(readFileSync(join(root, 'src', 'app.json'), 'utf8'));
+  const read = (path) => readFileSync(join(root, 'src', path), 'utf8');
+  const android = read('android/app/build.gradle');
+  assert.ok(android.includes(`namespace '${expo.android.package}'`));
+  assert.ok(android.includes(`applicationId '${expo.android.package}'`));
+  for (const file of ['MainActivity.kt', 'MainApplication.kt']) {
+    const path = `android/app/src/main/java/${expo.android.package.replaceAll('.', '/')}/${file}`;
+    assert.ok(read(path).startsWith(`package ${expo.android.package}\n`));
+  }
+  assert.ok(read('android/app/src/main/res/values/strings.xml').includes(`>${expo.name}</string>`));
+
+  const project = read('ios/SaiCommons.xcodeproj/project.pbxproj');
+  assert.equal(project.split(`PRODUCT_BUNDLE_IDENTIFIER = ${expo.ios.bundleIdentifier};`).length - 1, 2);
+  const plist = read('ios/SaiCommons/Info.plist');
+  assert.ok(plist.includes(`<key>CFBundleDisplayName</key>\n\t<string>${expo.name}</string>`));
+  assert.ok(plist.includes(`<string>${expo.ios.bundleIdentifier}</string>`));
+  assert.ok(read('ios/Podfile').includes("target 'SaiCommons' do"));
+  assert.ok(read('ios/SaiCommons.xcworkspace/contents.xcworkspacedata').includes('SaiCommons.xcodeproj'));
+  assert.ok(read('ios/SaiCommons.xcodeproj/xcshareddata/xcschemes/SaiCommons.xcscheme').includes('BlueprintName = "SaiCommons"'));
+});
+
 function runScript(name, args = [], failNpm = false) {
   const dir = mkdtempSync(join(tmpdir(), 'saicommons-scripts-'));
   try {

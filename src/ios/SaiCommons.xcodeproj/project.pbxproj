@@ -12,26 +12,26 @@
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		6A0756EB934F4A74194B861D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E6CA6775F67DB165608245CE /* PrivacyInfo.xcprivacy */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		C13EB6E4D7A42359E0421488 /* libPods-SaiCommonsAdmin.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 31F285D00CD4D65050A4658A /* libPods-SaiCommonsAdmin.a */; };
+		C13EB6E4D7A42359E0421488 /* libPods-SaiCommons.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 31F285D00CD4D65050A4658A /* libPods-SaiCommons.a */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		13B07F961A680F5B00A75B9A /* SaiCommonsAdmin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SaiCommonsAdmin.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = SaiCommonsAdmin/Images.xcassets; sourceTree = "<group>"; };
-		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = SaiCommonsAdmin/Info.plist; sourceTree = "<group>"; };
-		31F285D00CD4D65050A4658A /* libPods-SaiCommonsAdmin.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SaiCommonsAdmin.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		4A37AB1F839113C7141BBF33 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-SaiCommonsAdmin/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		978F416AA817C4A9830AD4B0 /* Pods-SaiCommonsAdmin.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SaiCommonsAdmin.release.xcconfig"; path = "Target Support Files/Pods-SaiCommonsAdmin/Pods-SaiCommonsAdmin.release.xcconfig"; sourceTree = "<group>"; };
-		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = SaiCommonsAdmin/SplashScreen.storyboard; sourceTree = "<group>"; };
+		13B07F961A680F5B00A75B9A /* SaiCommons.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SaiCommons.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = SaiCommons/Images.xcassets; sourceTree = "<group>"; };
+		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = SaiCommons/Info.plist; sourceTree = "<group>"; };
+		31F285D00CD4D65050A4658A /* libPods-SaiCommons.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-SaiCommons.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A37AB1F839113C7141BBF33 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-SaiCommons/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		978F416AA817C4A9830AD4B0 /* Pods-SaiCommons.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SaiCommons.release.xcconfig"; path = "Target Support Files/Pods-SaiCommons/Pods-SaiCommons.release.xcconfig"; sourceTree = "<group>"; };
+		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = SaiCommons/SplashScreen.storyboard; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		E4CDF48D31FFE78046E5122F /* Pods-SaiCommonsAdmin.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SaiCommonsAdmin.debug.xcconfig"; path = "Target Support Files/Pods-SaiCommonsAdmin/Pods-SaiCommonsAdmin.debug.xcconfig"; sourceTree = "<group>"; };
-		E6CA6775F67DB165608245CE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = SaiCommonsAdmin/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E4CDF48D31FFE78046E5122F /* Pods-SaiCommons.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-SaiCommons.debug.xcconfig"; path = "Target Support Files/Pods-SaiCommons/Pods-SaiCommons.debug.xcconfig"; sourceTree = "<group>"; };
+		E6CA6775F67DB165608245CE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = SaiCommons/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = SaiCommonsAdmin/AppDelegate.swift; sourceTree = "<group>"; };
-		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = SaiCommonsAdmin/SceneDelegate.swift; sourceTree = "<group>"; };
-		F11748442D0722820044C1D9 /* SaiCommonsAdmin-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "SaiCommonsAdmin-Bridging-Header.h"; path = "SaiCommonsAdmin/SaiCommonsAdmin-Bridging-Header.h"; sourceTree = "<group>"; };
+		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = SaiCommons/AppDelegate.swift; sourceTree = "<group>"; };
+		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = SaiCommons/SceneDelegate.swift; sourceTree = "<group>"; };
+		F11748442D0722820044C1D9 /* SaiCommons-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "SaiCommons-Bridging-Header.h"; path = "SaiCommons/SaiCommons-Bridging-Header.h"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -39,7 +39,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C13EB6E4D7A42359E0421488 /* libPods-SaiCommonsAdmin.a in Frameworks */,
+				C13EB6E4D7A42359E0421488 /* libPods-SaiCommons.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -49,41 +49,41 @@
 		04FDFD27D9D1A8A4F8067C82 /* ExpoModulesProviders */ = {
 			isa = PBXGroup;
 			children = (
-				3DB20AC779B4B27B79206EA7 /* SaiCommonsAdmin */,
+				3DB20AC779B4B27B79206EA7 /* SaiCommons */,
 			);
 			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
-		13B07FAE1A68108700A75B9A /* SaiCommonsAdmin */ = {
+		13B07FAE1A68108700A75B9A /* SaiCommons */ = {
 			isa = PBXGroup;
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
 				F11748432D0307B40044C1D9 /* SceneDelegate.swift */,
-				F11748442D0722820044C1D9 /* SaiCommonsAdmin-Bridging-Header.h */,
+				F11748442D0722820044C1D9 /* SaiCommons-Bridging-Header.h */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
 				E6CA6775F67DB165608245CE /* PrivacyInfo.xcprivacy */,
 			);
-			name = SaiCommonsAdmin;
+			name = SaiCommons;
 			sourceTree = "<group>";
 		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				31F285D00CD4D65050A4658A /* libPods-SaiCommonsAdmin.a */,
+				31F285D00CD4D65050A4658A /* libPods-SaiCommons.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		3DB20AC779B4B27B79206EA7 /* SaiCommonsAdmin */ = {
+		3DB20AC779B4B27B79206EA7 /* SaiCommons */ = {
 			isa = PBXGroup;
 			children = (
 				4A37AB1F839113C7141BBF33 /* ExpoModulesProvider.swift */,
 			);
-			name = SaiCommonsAdmin;
+			name = SaiCommons;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -96,7 +96,7 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
-				13B07FAE1A68108700A75B9A /* SaiCommonsAdmin */,
+				13B07FAE1A68108700A75B9A /* SaiCommons */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
@@ -111,7 +111,7 @@
 		83CBBA001A601CBA00E9B192 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				13B07F961A680F5B00A75B9A /* SaiCommonsAdmin.app */,
+				13B07F961A680F5B00A75B9A /* SaiCommons.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -122,14 +122,14 @@
 				BB2F792C24A3F905000567C9 /* Expo.plist */,
 			);
 			name = Supporting;
-			path = SaiCommonsAdmin/Supporting;
+			path = SaiCommons/Supporting;
 			sourceTree = "<group>";
 		};
 		FB5208A662E1863C60C1F2B7 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				E4CDF48D31FFE78046E5122F /* Pods-SaiCommonsAdmin.debug.xcconfig */,
-				978F416AA817C4A9830AD4B0 /* Pods-SaiCommonsAdmin.release.xcconfig */,
+				E4CDF48D31FFE78046E5122F /* Pods-SaiCommons.debug.xcconfig */,
+				978F416AA817C4A9830AD4B0 /* Pods-SaiCommons.release.xcconfig */,
 			);
 			name = Pods;
 			path = Pods;
@@ -138,9 +138,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		13B07F861A680F5B00A75B9A /* SaiCommonsAdmin */ = {
+		13B07F861A680F5B00A75B9A /* SaiCommons */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "SaiCommonsAdmin" */;
+			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "SaiCommons" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
 				5D0B3E235420EDE98A81CC6E /* [Expo] Configure project */,
@@ -155,9 +155,9 @@
 			);
 			dependencies = (
 			);
-			name = SaiCommonsAdmin;
-			productName = SaiCommonsAdmin;
-			productReference = 13B07F961A680F5B00A75B9A /* SaiCommonsAdmin.app */;
+			name = SaiCommons;
+			productName = SaiCommons;
+			productReference = 13B07F961A680F5B00A75B9A /* SaiCommons.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -173,7 +173,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "SaiCommonsAdmin" */;
+			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "SaiCommons" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -186,7 +186,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				13B07F861A680F5B00A75B9A /* SaiCommonsAdmin */,
+				13B07F861A680F5B00A75B9A /* SaiCommons */,
 			);
 		};
 /* End PBXProject section */
@@ -238,7 +238,7 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-SaiCommonsAdmin-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-SaiCommons-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -251,7 +251,7 @@
 			files = (
 			);
 			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-SaiCommonsAdmin/Pods-SaiCommonsAdmin-frameworks.sh",
+				"${PODS_ROOT}/Target Support Files/Pods-SaiCommons/Pods-SaiCommons-frameworks.sh",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem.framework/ExpoFileSystem",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoFont/ExpoFont.framework/ExpoFont",
 				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ExpoModulesCore/ExpoModulesCore.framework/ExpoModulesCore",
@@ -274,7 +274,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SaiCommonsAdmin/Pods-SaiCommonsAdmin-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SaiCommons/Pods-SaiCommons-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		5D0B3E235420EDE98A81CC6E /* [Expo] Configure project */ = {
@@ -288,18 +288,18 @@
 			inputPaths = (
 				"$(SRCROOT)/.xcode.env",
 				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/SaiCommonsAdmin/SaiCommonsAdmin.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-SaiCommonsAdmin/expo-configure-project.sh",
+				"$(SRCROOT)/SaiCommons/SaiCommons.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-SaiCommons/expo-configure-project.sh",
 			);
 			name = "[Expo] Configure project";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-SaiCommonsAdmin/ExpoModulesProvider.swift",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-SaiCommons/ExpoModulesProvider.swift",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-SaiCommonsAdmin/expo-configure-project.sh\"\n";
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-SaiCommons/expo-configure-project.sh\"\n";
 		};
 		800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -307,7 +307,7 @@
 			files = (
 			);
 			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-SaiCommonsAdmin/Pods-SaiCommonsAdmin-resources.sh",
+				"${PODS_ROOT}/Target Support Files/Pods-SaiCommons/Pods-SaiCommons-resources.sh",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/EXConstants.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/EXConstants/ExpoConstants_privacy.bundle",
 				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoFileSystem/ExpoFileSystem_privacy.bundle",
@@ -326,7 +326,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SaiCommonsAdmin/Pods-SaiCommonsAdmin-resources.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-SaiCommons/Pods-SaiCommons-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -347,18 +347,18 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = E4CDF48D31FFE78046E5122F /* Pods-SaiCommonsAdmin.debug.xcconfig */;
+			baseConfigurationReference = E4CDF48D31FFE78046E5122F /* Pods-SaiCommons.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = SaiCommonsAdmin/SaiCommonsAdmin.entitlements;
+				CODE_SIGN_ENTITLEMENTS = SaiCommons/SaiCommons.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_BITCODE = NO;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"$(inherited)",
 					"FB_SONARKIT_ENABLED=1",
 				);
-				INFOPLIST_FILE = SaiCommonsAdmin/Info.plist;
+				INFOPLIST_FILE = SaiCommons/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -372,9 +372,9 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = org.s9veda.saicommons.admin;
-				PRODUCT_NAME = SaiCommonsAdmin;
-				SWIFT_OBJC_BRIDGING_HEADER = "SaiCommonsAdmin/SaiCommonsAdmin-Bridging-Header.h";
+				PRODUCT_BUNDLE_IDENTIFIER = org.s9veda.saicommons;
+				PRODUCT_NAME = SaiCommons;
+				SWIFT_OBJC_BRIDGING_HEADER = "SaiCommons/SaiCommons-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -384,13 +384,13 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 978F416AA817C4A9830AD4B0 /* Pods-SaiCommonsAdmin.release.xcconfig */;
+			baseConfigurationReference = 978F416AA817C4A9830AD4B0 /* Pods-SaiCommons.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = SaiCommonsAdmin/SaiCommonsAdmin.entitlements;
+				CODE_SIGN_ENTITLEMENTS = SaiCommons/SaiCommons.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
-				INFOPLIST_FILE = SaiCommonsAdmin/Info.plist;
+				INFOPLIST_FILE = SaiCommons/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -404,9 +404,9 @@
 					"-lc++",
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = org.s9veda.saicommons.admin;
-				PRODUCT_NAME = SaiCommonsAdmin;
-				SWIFT_OBJC_BRIDGING_HEADER = "SaiCommonsAdmin/SaiCommonsAdmin-Bridging-Header.h";
+				PRODUCT_BUNDLE_IDENTIFIER = org.s9veda.saicommons;
+				PRODUCT_NAME = SaiCommons;
+				SWIFT_OBJC_BRIDGING_HEADER = "SaiCommons/SaiCommons-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
@@ -550,7 +550,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "SaiCommonsAdmin" */ = {
+		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "SaiCommons" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
@@ -559,7 +559,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "SaiCommonsAdmin" */ = {
+		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "SaiCommons" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,

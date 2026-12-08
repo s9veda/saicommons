@@ -244,9 +244,13 @@ upload updates the shared EAS project configuration: avoid concurrent builds
 for the same platform with different settings, and retry after an upload
 failure. Direct EAS builds require the appropriate secret to have already
 been uploaded. Native submit scripts submit an existing build and do not
-upload settings or rebuild it. The generated
-`org.s9veda.saicommons.admin` identifiers are
-placeholders: choose identifiers and signing credentials before distribution.
+upload settings or rebuild it. The native app identifiers are
+`org.s9veda.saicommons`; changing an existing identifier creates a different
+app identity and does not migrate existing installations or store listings.
+The linked EAS project must have the same slug as `src/app.json`; Expo does not
+allow changing an existing project's slug. A new slug requires a new EAS
+project, with its own project ID, environment secrets, and credentials.
+Configure signing credentials for the new identifiers before distribution.
 The checked-in Android project has no release signing key configured. EAS
 build/submit commands may download the latest EAS CLI through `npx`.
 
