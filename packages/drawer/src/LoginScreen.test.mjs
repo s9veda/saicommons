@@ -83,26 +83,39 @@ test('authentication sections expand one at a time and preserve inputs', () => {
     return walk(result.LoginScreen({ enableRegistration: true, authConfig: { enableReviewLogin: true }, onSignedIn() {} }));
   };
   const header = (tree, title) => walk(section(tree, title)).find((item) => item?.type === 'Pressable' && item.props.accessibilityLabel === title);
+  const hasHint = (tree, title, hint) => walk(section(tree, title)).some((item) => item?.type === 'Text' && item.props.children === hint);
   let tree = render();
   assert.equal(header(tree, 'Sign in').props.accessibilityState.expanded, true);
   assert.equal(header(tree, 'Sign up').props.accessibilityState.expanded, false);
+  assert.equal(hasHint(tree, 'Sign in', 'Get a one-time code by email'), false);
+  assert.equal(hasHint(tree, 'Sign up', 'Register with a center to request access'), true);
+  assert.equal(hasHint(tree, 'App store review access', 'For app reviewers with supplied credentials'), true);
   walk(section(tree, 'Sign in')).find((item) => item?.type === 'Field').props.onChangeText('kept@example.test');
   header(tree, 'Sign up').props.onPress();
   tree = render();
   assert.equal(header(tree, 'Sign in').props.accessibilityState.expanded, false);
   assert.equal(header(tree, 'Sign up').props.accessibilityState.expanded, true);
+  assert.equal(hasHint(tree, 'Sign in', 'Get a one-time code by email'), true);
+  assert.equal(hasHint(tree, 'Sign up', 'Register with a center to request access'), false);
+  assert.equal(hasHint(tree, 'App store review access', 'For app reviewers with supplied credentials'), true);
   assert.equal(walk(section(tree, 'Sign up')).filter((item) => item?.type === 'Field').length, 2);
   header(tree, 'Sign up').props.onPress();
   tree = render();
   assert.equal(header(tree, 'Sign up').props.accessibilityState.expanded, false);
+  assert.equal(hasHint(tree, 'Sign in', 'Get a one-time code by email'), true);
+  assert.equal(hasHint(tree, 'Sign up', 'Register with a center to request access'), true);
+  assert.equal(hasHint(tree, 'App store review access', 'For app reviewers with supplied credentials'), true);
   assert.equal(tree.filter((item) => item?.type === 'Field').length, 0);
   header(tree, 'App store review access').props.onPress();
   tree = render();
   assert.equal(header(tree, 'App store review access').props.accessibilityState.expanded, true);
+  assert.equal(hasHint(tree, 'App store review access', 'For app reviewers with supplied credentials'), false);
   assert.equal(walk(section(tree, 'App store review access')).filter((item) => item?.type === 'Field').length, 2);
   header(tree, 'Sign in').props.onPress();
   tree = render();
   assert.equal(header(tree, 'App store review access').props.accessibilityState.expanded, false);
+  assert.equal(hasHint(tree, 'Sign in', 'Get a one-time code by email'), false);
+  assert.equal(hasHint(tree, 'App store review access', 'For app reviewers with supplied credentials'), true);
   assert.equal(walk(section(tree, 'Sign in')).find((item) => item?.type === 'Field').props.value, 'kept@example.test');
 });
 
@@ -512,4 +525,220 @@ test('review sign-in sends credentials to the review endpoint', async () => {
   assert.equal(requests[0].url, 'https://shared.test/v1/review-login');
   assert.equal(requests[0].options.method, 'POST');
   assert.deepEqual(JSON.parse(requests[0].options.body), { email: 'review@example.test', password: 'test-password-123' });
+  assert.equal(requests[0].options.credentials, 'include');
+});
+
+test('getSession exchanges web SSO cookie when unauthenticated or stale and logout clears token', async () => {
+  const apiSource = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
+  const apiCompiled = ts.transpileModule(apiSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const storage = new Map([['token', 'stale-token']]);
+  const calls = [];
+  let cookieHeader = 'sc_sso_present=marker1';
+  const result = {};
+  vm.runInNewContext(apiCompiled, {
+    exports: result,
+    sessionStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+    document: {
+      get cookie() {
+        return cookieHeader;
+      },
+    },
+    require: (name) => {
+      if (name === 'react-native') return { Platform: { OS: 'web' } };
+      if (name === 'expo-secure-store') return {};
+      throw new Error(`Unexpected dependency: ${name}`);
+    },
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      if (url.endsWith('/v1/logout')) {
+        cookieHeader = '';
+        return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      }
+      if (options.headers.authorization === 'Bearer stale-token') {
+        return { ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ user: { id: 'sso-user', name: 'SSO' }, token: 'fresh-client-token' }) };
+    },
+  });
+
+  result.configureApi({ baseUrl: 'https://shared.test', apiKey: 'client-key' });
+  assert.equal(result.getSsoPresenceMarker(), 'marker1');
+  await result.loadToken();
+  const session = await result.getSession();
+  assert.equal(session.user.id, 'sso-user');
+  assert.equal(result.getToken(), 'fresh-client-token');
+  assert.equal(storage.get('token'), 'fresh-client-token');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.credentials, 'include');
+  assert.equal(calls[1].options.headers.authorization, undefined);
+
+  await result.logout();
+  assert.equal(result.getToken(), null);
+  assert.equal(storage.has('token'), false);
+  assert.equal(result.getSsoPresenceMarker(), null);
+  assert.equal(calls[2].url, 'https://shared.test/v1/logout');
+  assert.equal(calls[2].options.method, 'POST');
+});
+
+test('iOS shared Keychain saves SSO token across same-team apps, exchanges on launch, and clears on logout', async () => {
+  const apiSource = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
+  const apiCompiled = ts.transpileModule(apiSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const keychain = new Map();
+  const keyFor = (key, opts) => `${opts?.accessGroup || 'private'}::${opts?.keychainService || 'default'}::${key}`;
+  const secureStore = {
+    getItemAsync: async (key, opts) => {
+      if (opts?.accessGroup === 'D36B7FYZXY.org.s9veda.shared') throw new Error('errSecMissingEntitlement (-34018)');
+      return keychain.get(keyFor(key, opts)) ?? null;
+    },
+    setItemAsync: async (key, value, opts) => {
+      if (opts?.accessGroup === 'D36B7FYZXY.org.s9veda.shared') throw new Error('errSecMissingEntitlement (-34018)');
+      keychain.set(keyFor(key, opts), value);
+    },
+    deleteItemAsync: async (key, opts) => {
+      keychain.delete(keyFor(key, opts));
+    },
+  };
+
+  // App 1 (e.g. SaiMantraJapam) verifies OTP and receives sso_token
+  const app1 = {};
+  const app1Calls = [];
+  vm.runInNewContext(apiCompiled, {
+    exports: app1,
+    crypto: { randomUUID: () => 'ios-marker-1-uuid' },
+    require: (name) => {
+      if (name === 'react-native') return { Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } };
+      if (name === 'expo-secure-store') return secureStore;
+      throw new Error(`Unexpected dependency: ${name}`);
+    },
+    fetch: async (url, options) => {
+      app1Calls.push({ url, options });
+      return { ok: true, status: 200, json: async () => ({ user: { id: 'u1', name: 'Sai' }, token: 'mantra-bearer', sso_token: 'shared-sso-jwt' }) };
+    },
+  });
+  app1.configureApi({ baseUrl: 'https://shared.test', apiKey: 'mantra-ios-key' });
+  const loginRes = await app1.verifyOtp('sai@example.org', '123456');
+  assert.equal(loginRes.token, 'mantra-bearer');
+  assert.equal(app1Calls[0].options.headers['x-native-sso'], '1');
+  assert.equal(await app1.readSsoPresenceMarker(), 'ios-marker-1');
+  assert.equal(await app1.getSharedIosSsoToken(), 'shared-sso-jwt');
+
+  // App 2 (e.g. SaiBhajanStudio) has no private token yet, exchanges shared SSO token on launch
+  const app2 = {};
+  const app2Calls = [];
+  vm.runInNewContext(apiCompiled, {
+    exports: app2,
+    require: (name) => {
+      if (name === 'react-native') return { Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } };
+      if (name === 'expo-secure-store') return secureStore;
+      throw new Error(`Unexpected dependency: ${name}`);
+    },
+    fetch: async (url, options) => {
+      app2Calls.push({ url, options });
+      assert.equal(options.headers['x-sso-token'], 'shared-sso-jwt');
+      assert.equal(options.headers.authorization, undefined);
+      return { ok: true, status: 200, json: async () => ({ user: { id: 'u1', name: 'Sai' }, token: 'studio-bearer' }) };
+    },
+  });
+  app2.configureApi({ baseUrl: 'https://shared.test', apiKey: 'studio-ios-key' });
+  assert.equal(await app2.readSsoPresenceMarker(), 'ios-marker-1');
+  const app2Session = await app2.getSession();
+  assert.equal(app2Session.user.id, 'u1');
+  assert.equal(app2.getToken(), 'studio-bearer');
+  assert.equal(app2Calls.length, 1);
+
+  // Signing out in App 2 removes the shared Keychain session for App 1 too
+  await app2.logout();
+  assert.equal(app2.getToken(), null);
+  assert.equal(await app1.readSsoPresenceMarker(), null);
+  assert.equal(await app1.getSharedIosSsoToken(), null);
+});
+
+test('Android shared ContentProvider SSO saves token, syncs across sibling apps, and clears via tombstone', async () => {
+  const apiSource = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
+  const apiCompiled = ts.transpileModule(apiSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const secureStores = { app1: new Map(), app2: new Map() };
+  const sharedProvider = { ssoToken: null, ssoMarker: null, isTombstone: false, updatedAtMs: 0, clearedAtMs: 0 };
+  let allowedShaConfigured = '';
+
+  const createNativeModule = () => ({
+    setAllowedSha256: (csv) => { allowedShaConfigured = csv; },
+    syncSsoState: async () => ({ ...sharedProvider }),
+    writeSsoSession: async (ssoToken, ssoMarker) => {
+      sharedProvider.ssoToken = ssoToken;
+      sharedProvider.ssoMarker = ssoMarker;
+      sharedProvider.isTombstone = false;
+      sharedProvider.updatedAtMs = Date.now();
+      sharedProvider.clearedAtMs = 0;
+      return ssoMarker;
+    },
+    clearSsoSession: async () => {
+      sharedProvider.ssoToken = null;
+      sharedProvider.ssoMarker = null;
+      sharedProvider.isTombstone = true;
+      sharedProvider.updatedAtMs = 0;
+      sharedProvider.clearedAtMs = Date.now();
+    },
+  });
+
+  const makeSecureStore = (map) => ({
+    getItemAsync: async (k) => map.get(k) ?? null,
+    setItemAsync: async (k, v) => { map.set(k, v); },
+    deleteItemAsync: async (k) => { map.delete(k); },
+  });
+
+  const app1 = {};
+  const app1Calls = [];
+  vm.runInNewContext(apiCompiled, {
+    exports: app1,
+    process: { env: { EXPO_PUBLIC_ANDROID_SSO_SHA256: 'aa:bb:cc' } },
+    crypto: { randomUUID: () => 'android-marker-1' },
+    require: (name) => {
+      if (name === 'react-native') return { Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove() {} }) } };
+      if (name === 'expo-secure-store') return makeSecureStore(secureStores.app1);
+      if (name === 'expo-modules-core') return { requireOptionalNativeModule: () => createNativeModule() };
+      throw new Error(`Unexpected dependency: ${name}`);
+    },
+    fetch: async (url, options) => {
+      app1Calls.push({ url, options });
+      return { ok: true, status: 200, json: async () => ({ user: { id: 'u1', name: 'Sai' }, token: 'android-commons-bearer', sso_token: 'android-sso-jwt' }) };
+    },
+  });
+
+  app1.configureApi({ baseUrl: 'https://shared.test', apiKey: 'commons-android-key' });
+  await app1.verifyOtp('sai@example.org', '123456');
+  assert.equal(app1Calls[0].options.headers['x-native-sso'], '1');
+  assert.equal(allowedShaConfigured, 'aa:bb:cc');
+  assert.equal(await app1.readSsoPresenceMarker(), 'android-mark');
+
+  const app2 = {};
+  vm.runInNewContext(apiCompiled, {
+    exports: app2,
+    process: { env: {} },
+    require: (name) => {
+      if (name === 'react-native') return { Platform: { OS: 'android' }, AppState: { addEventListener: () => ({ remove() {} }) } };
+      if (name === 'expo-secure-store') return makeSecureStore(secureStores.app2);
+      if (name === 'expo-modules-core') return { requireOptionalNativeModule: () => createNativeModule() };
+      throw new Error(`Unexpected dependency: ${name}`);
+    },
+    fetch: async (url, options) => {
+      assert.equal(options.headers['x-sso-token'], 'android-sso-jwt');
+      return { ok: true, status: 200, json: async () => ({ user: { id: 'u1', name: 'Sai' }, token: 'android-studio-bearer' }) };
+    },
+  });
+
+  app2.configureApi({ baseUrl: 'https://shared.test', apiKey: 'studio-android-key' });
+  assert.equal(await app2.readSsoPresenceMarker(), 'android-mark');
+  const app2Session = await app2.getSession();
+  assert.equal(app2Session.user.id, 'u1');
+  assert.equal(app2.getToken(), 'android-studio-bearer');
+
+  await app2.logout();
+  assert.equal(app2.getToken(), null);
+  assert.equal(sharedProvider.isTombstone, true);
+  assert.equal(await app1.readSsoPresenceMarker(), null);
+  assert.equal(await app1.getNativeSsoToken(), null);
 });

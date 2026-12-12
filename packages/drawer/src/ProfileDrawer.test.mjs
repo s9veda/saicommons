@@ -110,6 +110,7 @@ test('editors can only edit non-admin users with nonempty centers entirely in th
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': {},
     './api': { ApiError: Error, GENDERS: [], api: {} },
+    './AlphabetIndex': {},
     './managementUi': {},
   });
   const editor = { ...user, is_admin: false, editor_for: [1, 2] };
@@ -128,8 +129,21 @@ test('editors can only edit non-admin users with nonempty centers entirely in th
   assert.match(validateUserInput({ name: 'Solo', email: 'solo@example.test', isAdmin: false, member: new Set(), editor: new Set() }), /at least one center/);
 });
 
-function usersScreen(platform, account, centers, confirmAction, search = '', pendingOnly = false, options = {}) {
+function usersScreen(platform, accountOrList, centers, confirmAction, search = '', pendingOnly = false, options = {}) {
   let stateIndex = 0;
+  const { AlphabetIndex: _, compareNames, useAlphabetJump } = {
+    AlphabetIndex: 'AlphabetIndex',
+    compareNames: (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    useAlphabetJump: (items) => ({
+      listRef: { current: null },
+      windowedItems: items,
+      availableLetters: new Set(items.map((item) => item.name.trim().charAt(0).toUpperCase() || '#')),
+      scrollToLetter: () => {},
+      loadEarlier: () => {},
+      loadLater: () => {},
+      showIndex: items.length >= 15,
+    }),
+  };
   const { UsersScreen } = load('./UsersScreen.tsx', {
     react: { useMemo: (callback) => callback(), useState: (initial) => {
       const current = stateIndex++;
@@ -138,6 +152,7 @@ function usersScreen(platform, account, centers, confirmAction, search = '', pen
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { FlatList: 'FlatList', Platform: { OS: platform }, Text: 'Text', View: 'View' },
     './api': { ApiError: Error, GENDERS: [], api: options.api ?? {} },
+    './AlphabetIndex': { AlphabetIndex: 'AlphabetIndex', compareNames, useAlphabetJump },
     './managementUi': {
       useManagementTheme: () => ({ managementStyles: {} }),
       AddButton: 'AddButton', Badge: 'Badge', Button: 'Button', Chip: 'Chip', ErrorText: 'ErrorText',
@@ -145,7 +160,8 @@ function usersScreen(platform, account, centers, confirmAction, search = '', pen
       RowActions: 'RowActions', confirmAction,
     },
   });
-  return UsersScreen({ users: [account], centers, me: options.me ?? { ...user, is_admin: true }, reload: options.reload ?? (async () => {}) });
+  const users = Array.isArray(accountOrList) ? accountOrList : [accountOrList];
+  return UsersScreen({ users, centers, me: options.me ?? { ...user, is_admin: true }, reload: options.reload ?? (async () => {}) });
 }
 
 test('center filters scroll with the user list on web and native', () => {
@@ -286,7 +302,7 @@ test('web users and centers have the same spacing between add and search', () =>
     './ColorPicker': {}, './userFilters': {},
     './managementUi': {
       useManagementTheme: () => ({ managementStyles: {} }),
-      AddButton: 'AddButton', ManagementSearch: 'ManagementSearch',
+      AddButton: 'AddButton', Badge: 'Badge', ManagementSearch: 'ManagementSearch',
     },
   });
   const usersTree = usersScreen('web', user, [], async () => false);
@@ -295,6 +311,19 @@ test('web users and centers have the same spacing between add and search', () =>
     && item.props.children?.type === 'AddButton').props.style.paddingBottom;
   const list = walk(usersTree).find((item) => item?.type === 'FlatList');
   assert.equal(addPadding(usersTree) + list.props.contentContainerStyle.paddingTop, addPadding(centersTree));
+
+  const coloredCentersTree = CentersScreen({
+    centers: [{ id: 1, name: 'Fremont', badge_text_color: '#1e40af', editor_ids: [], member_count: 3 }],
+    users: [],
+    reload: async () => {},
+  });
+  const centersList = walk(coloredCentersTree).find((item) => item?.type === 'FlatList');
+  const centerRow = walk(centersList.props.renderItem({
+    item: { id: 1, name: 'Fremont', badge_text_color: '#1e40af', editor_ids: [], member_count: 3 },
+  }));
+  assert.ok(centerRow.some((item) => item?.type === 'View' && item.props.style?.backgroundColor === '#1e40af'));
+  assert.ok(centerRow.some((item) => item?.type === 'Badge' && item.props.label === 'Fremont' && item.props.color === '#1e40af'));
+  assert.ok(centerRow.includes('#1e40af'));
 });
 
 test('delete confirmation describes users without email', () => {
@@ -351,4 +380,28 @@ test('center access displays names, missing IDs, and admin access', () => {
 
   assert.ok(text({ ...user, associated_centers: [1, 2] }).includes('Known Center, Center 2'));
   assert.ok(text({ ...user, is_admin: true }).includes('All centers'));
+});
+
+test('manage users sorts alphabetically and displays an a-z index scroller when 15+ users match', () => {
+  const smallList = [
+    { ...user, id: 'u3', name: 'Zara' },
+    { ...user, id: 'u1', name: 'alok' },
+    { ...user, id: 'u2', name: 'Meera' },
+  ];
+  const smallTree = usersScreen('web', smallList, [], async () => false);
+  const smallFlatList = walk(smallTree).find((item) => item?.type === 'FlatList');
+  assert.deepEqual(smallFlatList.props.data.map((item) => item.name), ['alok', 'Meera', 'Zara']);
+  assert.equal(walk(smallTree).some((item) => item?.type === 'AlphabetIndex'), false);
+
+  const largeList = Array.from({ length: 16 }, (_, index) => ({
+    ...user,
+    id: `u${index}`,
+    name: `${String.fromCharCode(90 - index)} User`,
+  }));
+  const largeTree = usersScreen('web', largeList, [], async () => false);
+  const largeFlatList = walk(largeTree).find((item) => item?.type === 'FlatList');
+  assert.equal(largeFlatList.props.data[0].name, 'K User');
+  assert.equal(largeFlatList.props.data.at(-1).name, 'Z User');
+  assert.equal(walk(largeTree).some((item) => item?.type === 'AlphabetIndex'), true);
+  assert.equal(largeFlatList.props.contentContainerStyle.paddingRight, 26);
 });

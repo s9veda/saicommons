@@ -9,12 +9,15 @@ const ru: { [K in keyof typeof en]: string } = {
   centerNumber: 'Центр {id}', centerAccess: 'Доступ к центрам', editorFor: 'Редактор центров', allCenters: 'Все центры',
   associatedCenters: 'Связанные центры', manageCenters: 'Управление центрами', manageUsers: 'Управление пользователями',
   centersAndEditors: 'Центры и доступ редакторов', usersAndAccess: 'Пользователи, роли и доступ к центрам',
-  signOut: 'Выйти', signedOut: 'Вы не вошли', signIn: 'Войти', signUp: 'Создать учётную запись',
+  signOut: 'Выйти', signedOut: 'Вы не вошли', signIn: 'Войти',
+  signInHint: 'Получить одноразовый код по электронной почте', signUp: 'Создать учётную запись',
+  signUpHint: 'Зарегистрируйтесь в центре, чтобы запросить доступ',
   fullName: 'Полное имя', email: 'Электронная почта', selectCenter: 'Выберите центр', loadingCenters: 'Загрузка центров...',
   noCentersAvailable: 'Нет доступных центров.', retry: 'Повторить', sendCode: 'Отправить код входа',
   sending: 'Отправка...', verifyCode: 'Проверить код', verifying: 'Проверка...', differentEmail: 'Использовать другую почту',
   resend: 'Отправить код повторно', codeSent: 'Если этот адрес принадлежит зарегистрированной учётной записи, на него отправлен шестизначный код.',
   genericError: 'Произошла ошибка', verifyTitle: 'Подтвердите код', review: 'Доступ для проверки магазина',
+  reviewHint: 'Для проверяющих с предоставленными учётными данными',
   reviewPassword: 'Пароль для проверки', reviewSignIn: 'Войти для проверки', retryCountdown: 'Повторите через {time}.',
   loadCentersError: 'Не удалось загрузить центры.', clearSessionError: 'Не удалось удалить сохранённую сессию. Попробуйте ещё раз.',
   managementLoadError: 'Не удалось загрузить данные управления.', backToProfile: 'Вернуться к профилю',
@@ -44,7 +47,7 @@ const ru: { [K in keyof typeof en]: string } = {
   name: 'Имя', gender: 'Пол', notSet: 'Не указан', male: 'Мужчина', female: 'Женщина', boy: 'Мальчик', girl: 'Девочка', other: 'Другое',
   adminFullAccess: 'Администратор (полный доступ)', signedOutDescription: 'Войдите, чтобы получить доступ к учётной записи.',
   registrationDescription: 'Зарегистрируйтесь, чтобы запросить одобрение. После одобрения вы сможете войти.',
-  welcome: 'Добро пожаловать в Sai Commons. Вы вошли в систему.', privacy: 'Политика конфиденциальности',
+  welcome: 'Добро пожаловать в Sai Commons. Вы вошли в систему.', privacy: 'Политика конфиденциальности', alphabetIndex: 'Алфавитный указатель',
 };
 
 export default ru;

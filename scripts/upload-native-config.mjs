@@ -16,6 +16,7 @@ const config = JSON.stringify({
   EXPO_PUBLIC_API_URL: url,
   EXPO_PUBLIC_API_KEY: key,
   EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: process.env.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION ?? '',
+  ...(process.env.EXPO_PUBLIC_ANDROID_SSO_SHA256 ? { EXPO_PUBLIC_ANDROID_SSO_SHA256: process.env.EXPO_PUBLIC_ANDROID_SSO_SHA256 } : {}),
 });
 const result = spawnSync('npx', [
   'eas-cli@latest', 'env:set', '--environment', 'production', '--scope', 'project',

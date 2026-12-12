@@ -15,10 +15,18 @@ let savedToken;
 class ApiError extends Error { constructor(status) { super('error'); this.status = status; } }
 const react = {
   createElement: (type, props, children) => element(type, { ...props, children }),
+  useRef: (initial) => ({ current: initial }),
   useState: (initial) => [initial === null ? user : initial === true ? false : initial, initial === null ? (value) => { savedUser = value; } : () => {}],
   useCallback: (callback) => callback,
   useEffect: () => {},
 };
+const translations = {
+  welcome: 'Welcome to the Admin app. You are signed in.',
+  signedOutDescription: 'Sign in to access your account.',
+  registrationDescription: 'Sign up to request approval. You can sign in once your account is approved.',
+  privacy: 'Privacy policy',
+};
+const defaultLanguage = { locale: 'en', preference: 'system', setPreference: async () => {} };
 const dependencies = {
   react,
   'react/jsx-runtime': { jsx: element, jsxs: element },
@@ -26,9 +34,27 @@ const dependencies = {
   'lucide-react-native': { LucideProvider: 'LucideProvider' },
   'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Platform: { OS: 'web' }, ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
   'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
-  './src/api': { ApiError, apiConfig: {}, api: {}, setToken: async (value) => { savedToken = value; } },
+  './src/api': {
+    ApiError,
+    apiConfig: {},
+    api: {},
+    loadToken: async () => null,
+    logout: async () => {},
+    readSsoPresenceMarker: async () => null,
+    setToken: async (value) => { savedToken = value; },
+    subscribeSsoSync: () => () => {},
+  },
+  './language': {
+    getDeviceLanguages: () => ['en'],
+    readLanguagePreference: async () => 'en',
+    writeLanguagePreference: async () => {},
+  },
   '@saicommons/drawer': {
     Button: 'Button', ErrorText: 'ErrorText', ProfileButton: 'ProfileButton', ProfileDrawer: 'ProfileDrawer',
+    DrawerThemeProvider: 'DrawerThemeProvider', DrawerLanguageProvider: 'DrawerLanguageProvider',
+    useDrawerTranslation: () => (key) => translations[key] ?? key,
+    useLanguagePreference: () => ({ ...defaultLanguage, loadError: false }),
+    createTranslator: () => (key) => translations[key] ?? key,
     defaultTheme: {}, configureApi() {}, createTheme: (theme) => theme,
   },
   './assets/sai.webp': 'sai-image',
@@ -48,7 +74,7 @@ function walk(node) {
 }
 
 test('signed-in home shows status and keeps management in the profile drawer', () => {
-  const tree = walk(exports.AdminApp());
+  const tree = walk(exports.AdminApp({ language: defaultLanguage }));
   const welcome = tree.find((node) => node?.props?.children === 'Welcome to the Admin app. You are signed in.');
   assert.equal(welcome.props.accessibilityRole, 'header');
   assert.equal(welcome.props.style.textAlign, 'center');
@@ -70,7 +96,7 @@ test('self-registration is enabled only by the explicit public flag', () => {
   try {
     for (const [value, expected] of [['true', true], ['false', false], ['TRUE', false], [undefined, false]]) {
       appEnv.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION = value;
-      const drawer = walk(exports.AdminApp()).find((node) => node?.type === 'ProfileDrawer');
+      const drawer = walk(exports.AdminApp({ language: defaultLanguage })).find((node) => node?.type === 'ProfileDrawer');
       assert.equal(drawer.props.enableRegistration, expected);
       if (expected) assert.match(drawer.props.signedOutDescription, /request approval/);
     }
@@ -80,7 +106,7 @@ test('self-registration is enabled only by the explicit public flag', () => {
 });
 
 test('management changes retain a viewer session and clear a revoked session', async () => {
-  const drawer = walk(exports.AdminApp()).find((node) => node?.type === 'ProfileDrawer');
+  const drawer = walk(exports.AdminApp({ language: defaultLanguage })).find((node) => node?.type === 'ProfileDrawer');
   const editor = { id: '1', is_admin: false, editor_for: [1] };
   dependencies['./src/api'].api.getSession = async () => ({ user: editor });
   await drawer.props.onManagementChanged();
@@ -99,6 +125,7 @@ test('management changes retain a viewer session and clear a revoked session', a
 
 test('restoring empty, expired, and viewer sessions keeps the profile drawer closed', async () => {
   const originalReact = {
+    useRef: dependencies.react.useRef,
     useState: dependencies.react.useState,
     useEffect: dependencies.react.useEffect,
     useCallback: dependencies.react.useCallback,
@@ -114,13 +141,14 @@ test('restoring empty, expired, and viewer sessions keeps the profile drawer clo
       const state = [];
       const clearedTokens = [];
       let stateIndex = 0;
-      let restoreEffect;
+      let effects = [];
+      dependencies.react.useRef = (initial) => ({ current: initial });
       dependencies.react.useState = (initial) => {
         const index = stateIndex++;
         if (!(index in state)) state[index] = initial;
         return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
       };
-      dependencies.react.useEffect = (effect) => { restoreEffect = effect; };
+      dependencies.react.useEffect = (effect) => { effects.push(effect); };
       dependencies.react.useCallback = (callback) => callback;
       dependencies['./src/api'].loadToken = async () => scenario !== 'empty' ? 'saved-token' : null;
       dependencies['./src/api'].api.getSession = async () => {
@@ -131,10 +159,11 @@ test('restoring empty, expired, and viewer sessions keeps the profile drawer clo
 
       const render = () => {
         stateIndex = 0;
-        return walk(exports.AdminApp());
+        effects = [];
+        return walk(exports.AdminApp({ language: defaultLanguage }));
       };
       render();
-      restoreEffect();
+      for (const effect of effects) effect();
       await new Promise((resolve) => setImmediate(resolve));
 
       const drawer = render().find((node) => node?.type === 'ProfileDrawer');
@@ -152,7 +181,7 @@ test('restoring empty, expired, and viewer sessions keeps the profile drawer clo
 });
 
 test('privacy policy link is available on web without changing native apps', () => {
-  const tree = walk(exports.AdminApp());
+  const tree = walk(exports.AdminApp({ language: defaultLanguage }));
   const link = tree.find((node) => node?.props?.children === 'Privacy policy');
   assert.equal(link.type, 'a');
   assert.equal(link.props.href, '/privacy.html');
@@ -160,7 +189,7 @@ test('privacy policy link is available on web without changing native apps', () 
   assert.ok(tree.some((node) => node?.type === 'Text' && node.props.children === link));
   dependencies['react-native'].Platform.OS = 'ios';
   try {
-    assert.equal(walk(exports.AdminApp()).some((node) => node?.props?.children === 'Privacy policy'), false);
+    assert.equal(walk(exports.AdminApp({ language: defaultLanguage })).some((node) => node?.props?.children === 'Privacy policy'), false);
   } finally {
     dependencies['react-native'].Platform.OS = 'web';
   }

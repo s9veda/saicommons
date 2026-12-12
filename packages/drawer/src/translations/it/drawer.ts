@@ -9,12 +9,15 @@ const it: { [K in keyof typeof en]: string } = {
   centerNumber: 'Centro {id}', centerAccess: 'Accesso ai centri', editorFor: 'Editor per', allCenters: 'Tutti i centri',
   associatedCenters: 'Centri associati', manageCenters: 'Gestisci centri', manageUsers: 'Gestisci utenti',
   centersAndEditors: 'Centri e accesso degli editor', usersAndAccess: 'Utenti, ruoli e accesso ai centri',
-  signOut: 'Esci', signedOut: 'Disconnesso', signIn: 'Accedi', signUp: 'Crea account',
+  signOut: 'Esci', signedOut: 'Disconnesso', signIn: 'Accedi',
+  signInHint: 'Ricevi un codice monouso via email', signUp: 'Crea account',
+  signUpHint: 'Registrati con un centro per richiedere l’accesso',
   fullName: 'Nome completo', email: 'Indirizzo email', selectCenter: 'Seleziona un centro', loadingCenters: 'Caricamento centri...',
   noCentersAvailable: 'Nessun centro disponibile.', retry: 'Riprova', sendCode: 'Invia codice di accesso',
   sending: 'Invio...', verifyCode: 'Verifica codice', verifying: 'Verifica...', differentEmail: 'Usa un’altra email',
   resend: 'Invia di nuovo il codice', codeSent: 'Se questa email appartiene a un account registrato, è stato inviato un codice di 6 cifre.',
   genericError: 'Si è verificato un errore', verifyTitle: 'Verifica il tuo codice', review: 'Accesso per revisione dello store',
+  reviewHint: 'Per i revisori dello store con credenziali fornite',
   reviewPassword: 'Password di revisione', reviewSignIn: 'Accedi per la revisione', retryCountdown: 'Riprova tra {time}.',
   loadCentersError: 'Impossibile caricare i centri.', clearSessionError: 'Impossibile cancellare la sessione salvata. Riprova.',
   managementLoadError: 'Impossibile caricare i dati di gestione.', backToProfile: 'Torna al profilo',
@@ -44,7 +47,7 @@ const it: { [K in keyof typeof en]: string } = {
   name: 'Nome', gender: 'Genere', notSet: 'Non specificato', male: 'Uomo', female: 'Donna', boy: 'Ragazzo', girl: 'Ragazza', other: 'Altro',
   adminFullAccess: 'Amministratore (accesso completo)', signedOutDescription: 'Accedi per visualizzare il tuo account.',
   registrationDescription: 'Registrati per richiedere l’approvazione. Potrai accedere dopo l’approvazione dell’account.',
-  welcome: 'Benvenuto su Sai Commons. Hai effettuato l’accesso.', privacy: 'Informativa sulla privacy',
+  welcome: 'Benvenuto su Sai Commons. Hai effettuato l’accesso.', privacy: 'Informativa sulla privacy', alphabetIndex: 'Indice alfabetico',
 };
 
 export default it;

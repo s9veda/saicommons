@@ -8,11 +8,18 @@
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-secure-store",
-      "expo-localization"
+      "expo-localization",
+      "@saicommons/drawer"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "org.s9veda.saicommons"
+      "bundleIdentifier": "org.s9veda.saicommons",
+      "entitlements": {
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)org.s9veda.saicommons",
+          "$(AppIdentifierPrefix)org.s9veda.shared"
+        ]
+      }
     },
     "android": {
       "package": "org.s9veda.saicommons",

@@ -31,7 +31,9 @@ const es: { [K in keyof typeof en]: string } = {
   signOut: 'Cerrar sesión',
   signedOut: 'Sesión cerrada',
   signIn: 'Iniciar sesión',
+  signInHint: 'Obtén un código de un solo uso por correo',
   signUp: 'Crear cuenta',
+  signUpHint: 'Regístrate con un centro para solicitar acceso',
   fullName: 'Nombre completo',
   email: 'Correo electrónico',
   selectCenter: 'Selecciona un centro',
@@ -48,6 +50,7 @@ const es: { [K in keyof typeof en]: string } = {
   genericError: 'Algo salió mal',
   verifyTitle: 'Verifica tu código',
   review: 'Acceso para revisión de la tienda',
+  reviewHint: 'Para revisores con credenciales proporcionadas',
   reviewPassword: 'Contraseña de revisión',
   reviewSignIn: 'Iniciar sesión para revisión',
   retryCountdown: 'Inténtalo de nuevo en {time}.',
@@ -136,6 +139,7 @@ const es: { [K in keyof typeof en]: string } = {
   registrationDescription: 'Regístrate para solicitar la aprobación. Podrás iniciar sesión una vez aprobada tu cuenta.',
   welcome: 'Bienvenido a Sai Commons. Has iniciado sesión.',
   privacy: 'Política de privacidad',
+  alphabetIndex: 'Índice alfabético',
 };
 
 export default es;

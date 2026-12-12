@@ -1,9 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import { LucideProvider } from 'lucide-react-native';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiError, api, apiConfig, loadToken, setToken, type User } from './src/api';
+import { ApiError, api, apiConfig, loadToken, logout, readSsoPresenceMarker, setToken, subscribeSsoSync, type User } from './src/api';
 import { Button, ErrorText, defaultTheme as colors, ProfileButton, ProfileDrawer, DrawerThemeProvider, DrawerLanguageProvider, configureApi, createTheme, createTranslator, useDrawerTranslation, useLanguagePreference } from '@saicommons/drawer';
 import { getDeviceLanguages, readLanguagePreference, writeLanguagePreference } from './language';
 
@@ -52,33 +52,55 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
   const [booting, setBooting] = useState(true);
   const [restoreError, setRestoreError] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  const meRef = useRef<User | null>(null);
+  const ssoMarkerRef = useRef<string | null>(null);
+  const syncingRef = useRef(false);
+
+  useEffect(() => {
+    meRef.current = me;
+  }, [me]);
 
   const signOut = useCallback(async () => {
-    await setToken(null);
+    await logout();
+    ssoMarkerRef.current = null;
     setMe(null);
   }, []);
 
   const refreshAfterManagement = useCallback(async () => {
     try {
       const { user } = await api.getSession();
+      ssoMarkerRef.current = await readSsoPresenceMarker();
       setMe(user);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) await signOut();
+      if (e instanceof ApiError && e.status === 401) {
+        await setToken(null);
+        ssoMarkerRef.current = null;
+        setMe(null);
+      }
       else throw e;
     }
-  }, [signOut]);
+  }, []);
 
   const restore = useCallback(async () => {
     setBooting(true);
     setRestoreError('');
     try {
-      if (await loadToken()) {
+      const savedToken = await loadToken();
+      const marker = await readSsoPresenceMarker();
+      ssoMarkerRef.current = marker;
+      if (savedToken || marker) {
         try {
-          const { user } = await api.getSession();
+          const { user } = await api.getSession({ skipAuth: !savedToken });
+          ssoMarkerRef.current = await readSsoPresenceMarker();
           setMe(user);
         } catch (e) {
-          if (e instanceof ApiError && e.status === 401) await signOut();
-          else throw e;
+          if (e instanceof ApiError && e.status === 401) {
+            await setToken(null);
+            ssoMarkerRef.current = null;
+            setMe(null);
+          } else {
+            throw e;
+          }
         }
       }
     } catch (e) {
@@ -86,9 +108,41 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
     } finally {
       setBooting(false);
     }
-  }, [signOut]);
+  }, []);
 
   useEffect(() => { void restore(); }, [restore]);
+
+  useEffect(() => {
+    return subscribeSsoSync(() => {
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      void (async () => {
+        const currentMarker = await readSsoPresenceMarker();
+        if (!currentMarker) {
+          if (ssoMarkerRef.current !== null) {
+            ssoMarkerRef.current = null;
+            await setToken(null);
+            setMe(null);
+          }
+          return;
+        }
+        if (meRef.current !== null && currentMarker === ssoMarkerRef.current) return;
+        const { user } = await api.getSession({ skipAuth: true });
+        ssoMarkerRef.current = await readSsoPresenceMarker();
+        setMe(user);
+      })()
+        .catch(async (e) => {
+          if (e instanceof ApiError && e.status === 401) {
+            await setToken(null);
+            ssoMarkerRef.current = null;
+            setMe(null);
+          }
+        })
+        .finally(() => {
+          syncingRef.current = false;
+        });
+    });
+  }, []);
 
   let content: React.ReactNode;
   if (booting) {
@@ -143,7 +197,11 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
       </ScrollView>
       {!booting && !restoreError && (
         <ProfileDrawer visible={profileOpen} user={me} onClose={() => setProfileOpen(false)}
-          onSignedIn={(user) => { setMe(user); setProfileOpen(false); }} onSignOut={signOut}
+          onSignedIn={(user) => {
+            void readSsoPresenceMarker().then((marker) => { ssoMarkerRef.current = marker; });
+            setMe(user);
+            setProfileOpen(false);
+          }} onSignOut={signOut}
           enableManagement
           enableRegistration={enableRegistration}
           onManagementChanged={refreshAfterManagement}

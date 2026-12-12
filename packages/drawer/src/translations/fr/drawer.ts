@@ -9,12 +9,15 @@ const fr: { [K in keyof typeof en]: string } = {
   centerNumber: 'Centre {id}', centerAccess: 'Accès aux centres', editorFor: 'Éditeur pour', allCenters: 'Tous les centres',
   associatedCenters: 'Centres associés', manageCenters: 'Gérer les centres', manageUsers: 'Gérer les utilisateurs',
   centersAndEditors: 'Centres et accès des éditeurs', usersAndAccess: 'Utilisateurs, rôles et accès aux centres',
-  signOut: 'Se déconnecter', signedOut: 'Déconnecté', signIn: 'Se connecter', signUp: 'Créer un compte',
+  signOut: 'Se déconnecter', signedOut: 'Déconnecté', signIn: 'Se connecter',
+  signInHint: 'Recevoir un code à usage unique par e-mail', signUp: 'Créer un compte',
+  signUpHint: 'S’inscrire auprès d’un centre pour demander l’accès',
   fullName: 'Nom complet', email: 'Adresse e-mail', selectCenter: 'Choisir un centre', loadingCenters: 'Chargement des centres...',
   noCentersAvailable: 'Aucun centre disponible.', retry: 'Réessayer', sendCode: 'Envoyer le code de connexion',
   sending: 'Envoi...', verifyCode: 'Vérifier le code', verifying: 'Vérification...', differentEmail: 'Utiliser une autre adresse',
   resend: 'Renvoyer le code', codeSent: 'Si cette adresse appartient à un compte enregistré, un code à 6 chiffres a été envoyé.',
   genericError: 'Une erreur s’est produite', verifyTitle: 'Vérifiez votre code', review: 'Accès de vérification de la boutique',
+  reviewHint: 'Pour les vérificateurs disposant d’identifiants fournis',
   reviewPassword: 'Mot de passe de vérification', reviewSignIn: 'Se connecter pour vérification', retryCountdown: 'Réessayez dans {time}.',
   loadCentersError: 'Impossible de charger les centres.', clearSessionError: 'Impossible d’effacer la session enregistrée. Réessayez.',
   managementLoadError: 'Impossible de charger les données de gestion.', backToProfile: 'Retour au profil',
@@ -44,7 +47,7 @@ const fr: { [K in keyof typeof en]: string } = {
   name: 'Nom', gender: 'Genre', notSet: 'Non renseigné', male: 'Homme', female: 'Femme', boy: 'Garçon', girl: 'Fille', other: 'Autre',
   adminFullAccess: 'Administrateur (accès complet)', signedOutDescription: 'Connectez-vous pour accéder à votre compte.',
   registrationDescription: 'Inscrivez-vous pour demander une approbation. Vous pourrez vous connecter après approbation de votre compte.',
-  welcome: 'Bienvenue sur Sai Commons. Vous êtes connecté.', privacy: 'Politique de confidentialité',
+  welcome: 'Bienvenue sur Sai Commons. Vous êtes connecté.', privacy: 'Politique de confidentialité', alphabetIndex: 'Index alphabétique',
 };
 
 export default fr;

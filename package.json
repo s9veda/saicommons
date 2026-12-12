@@ -8,13 +8,18 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test scripts/scripts.test.mjs tests/*.test.mjs packages/drawer/src/*.test.mjs src/web/App.test.mjs src/web/src/*.test.mjs",
     "smoke": "node tests/smoke.mjs",
     "start": "npm --prefix src run start",
     "ios": "npm --prefix src run ios",
     "android": "npm --prefix src run android",
     "web": "npm --prefix src run web",
     "typecheck:app": "npm --prefix src run typecheck",
-    "typecheck:drawer": "npm --prefix packages/drawer run typecheck"
+    "typecheck:drawer": "npm --prefix packages/drawer run typecheck",
+    "dev:api": "scripts/launch-api.sh",
+    "deploy:api": "scripts/deploy-api.sh",
+    "export:web": "npm --prefix src run export:web --",
+    "deploy:web": "scripts/deploy-web.sh"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",
@@ -22,7 +27,10 @@
     "wrangler": "^4.156.2"
   },
   "dependencies": {
-    "@react-native/assets-registry": "^0.88.1"
+    "@react-native/assets-registry": "^0.88.1",
+    "expo": "~58.0.25",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   },
   "overrides": {
     "@expo/fingerprint": {

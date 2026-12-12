@@ -9,12 +9,15 @@ const hi: { [K in keyof typeof en]: string } = {
   centerNumber: 'केंद्र {id}', centerAccess: 'केंद्रों तक पहुँच', editorFor: 'इनके संपादक', allCenters: 'सभी केंद्र',
   associatedCenters: 'संबंधित केंद्र', manageCenters: 'केंद्र प्रबंधित करें', manageUsers: 'उपयोगकर्ता प्रबंधित करें',
   centersAndEditors: 'केंद्र और संपादक की पहुँच', usersAndAccess: 'उपयोगकर्ता, भूमिकाएँ और केंद्रों तक पहुँच',
-  signOut: 'साइन आउट', signedOut: 'साइन आउट', signIn: 'साइन इन', signUp: 'खाता बनाएँ',
+  signOut: 'साइन आउट', signedOut: 'साइन आउट', signIn: 'साइन इन',
+  signInHint: 'ईमेल द्वारा एक बार का कोड प्राप्त करें', signUp: 'खाता बनाएँ',
+  signUpHint: 'पहुँच का अनुरोध करने के लिए केंद्र के साथ पंजीकरण करें',
   fullName: 'पूरा नाम', email: 'ईमेल', selectCenter: 'केंद्र चुनें', loadingCenters: 'केंद्र लोड हो रहे हैं...',
   noCentersAvailable: 'कोई केंद्र उपलब्ध नहीं है।', retry: 'फिर प्रयास करें', sendCode: 'साइन इन कोड भेजें',
   sending: 'भेजा जा रहा है...', verifyCode: 'कोड सत्यापित करें', verifying: 'सत्यापन हो रहा है...', differentEmail: 'दूसरा ईमेल उपयोग करें',
   resend: 'कोड फिर भेजें', codeSent: 'यदि यह ईमेल किसी पंजीकृत खाते का है, तो 6 अंकों का कोड भेजा गया है।',
   genericError: 'कुछ गलत हुआ', verifyTitle: 'अपना कोड सत्यापित करें', review: 'ऐप स्टोर समीक्षा पहुँच',
+  reviewHint: 'प्रदान किए गए विवरण के साथ ऐप समीक्षकों के लिए',
   reviewPassword: 'समीक्षा पासवर्ड', reviewSignIn: 'समीक्षा के लिए साइन इन', retryCountdown: '{time} में फिर प्रयास करें।',
   loadCentersError: 'केंद्र लोड नहीं हो सके।', clearSessionError: 'सहेजा गया सत्र हटाया नहीं जा सका। फिर प्रयास करें।',
   managementLoadError: 'प्रबंधन डेटा लोड नहीं हो सका।', backToProfile: 'प्रोफ़ाइल पर लौटें',
@@ -44,7 +47,7 @@ const hi: { [K in keyof typeof en]: string } = {
   name: 'नाम', gender: 'लिंग', notSet: 'निर्दिष्ट नहीं', male: 'पुरुष', female: 'महिला', boy: 'लड़का', girl: 'लड़की', other: 'अन्य',
   adminFullAccess: 'प्रशासक (पूर्ण पहुँच)', signedOutDescription: 'अपने खाते तक पहुँचने के लिए साइन इन करें।',
   registrationDescription: 'स्वीकृति का अनुरोध करने के लिए पंजीकरण करें। खाता स्वीकृत होने पर आप साइन इन कर सकते हैं।',
-  welcome: 'Sai Commons में आपका स्वागत है। आप साइन इन हैं।', privacy: 'गोपनीयता नीति',
+  welcome: 'Sai Commons में आपका स्वागत है। आप साइन इन हैं।', privacy: 'गोपनीयता नीति', alphabetIndex: 'वर्णमाला अनुक्रमणिका',
 };
 
 export default hi;

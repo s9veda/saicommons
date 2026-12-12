@@ -26,12 +26,19 @@ export function useManagementTheme() {
   return { colors, managementStyles };
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color?: string }) {
   const colors = useDrawerTheme();
   const styles = createStyles(colors);
+  const chipStyle = color
+    ? {
+        borderColor: color,
+        backgroundColor: selected ? `${color}28` : `${color}12`,
+      }
+    : undefined;
+  const textColor = color || (selected ? colors.primary : colors.muted);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.chip, selected && styles.chipSelected]}>
-      <Text style={{ color: selected ? colors.primary : colors.muted, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.chip, selected && styles.chipSelected, chipStyle]}>
+      <Text style={{ color: textColor, fontWeight: '600', fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -80,9 +87,11 @@ export function RowActions({ name, onEdit, onDelete, onApprove, onReject }: {
   );
 }
 
-export function Badge({ label, color }: { label: string; color: string }) {
-  const styles = createStyles(useDrawerTheme());
-  return <Text style={[styles.badge, { color, borderColor: color, backgroundColor: `${color}20` }]}>{label}</Text>;
+export function Badge({ label, color }: { label: string; color?: string }) {
+  const theme = useDrawerTheme();
+  const styles = createStyles(theme);
+  const badgeColor = color || theme.primary;
+  return <Text style={[styles.badge, { color: badgeColor, borderColor: badgeColor, backgroundColor: `${badgeColor}20` }]}>{label}</Text>;
 }
 
 export function FormModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

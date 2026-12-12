@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.s9veda.saicommons'
+version = '0.1.2'
+
+android {
+  namespace "org.s9veda.saicommons.sso"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.2'
+  }
+}

@@ -1,14 +1,61 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
 node_modules/
+
+# Expo
+.expo/
+dist/
+session/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# Generated native platform projects (Continuous Native Generation) and src build artifacts
+/src/ios
+/src/android
+/src/.expo
+/src/dist
+
+# Wrangler and environment configuration (both env/ and nested api/web locations)
 .wrangler/
-# Keep vars files ignored in both env/ and legacy locations.
 .dev.vars
 .dev.vars.*
-!.env.vars.example
 .prod.vars
 .prod.vars.*
-.expo/
-session/
-dist/
-expo-env.d.ts
-*.tsbuildinfo
-.DS_Store
+/env/*.vars
+!/env/.env.vars.example
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3

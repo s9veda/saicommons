@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import type { User, AuthConfig } from './types';
 
@@ -27,6 +27,7 @@ export const GENDERS = ['Male', 'Female', 'Boy', 'Girl', 'Other'];
 export interface LoginResult {
   user: User;
   token: string;
+  sso_token?: string;
 }
 
 export interface LoginRequestResult {
@@ -42,6 +43,259 @@ export class ApiError extends Error {
 
 let memoryToken: string | null = null;
 const TOKEN_KEY = 'saicommons.session';
+const SSO_PRESENT_COOKIE_NAME = 'sc_sso_present';
+const IOS_SHARED_KEYCHAIN_SERVICE = 'org.s9veda.shared.sso';
+const IOS_SHARED_KEYCHAIN_GROUPS = ['D36B7FYZXY.org.s9veda.shared', 'FAKETEAMID.org.s9veda.shared'];
+const SSO_TOKEN_KEY = 'saicommons.sso_token';
+const SSO_MARKER_KEY = 'saicommons.sso_marker';
+let resolvedIosAccessGroup: string | null | undefined;
+
+interface AndroidSsoSyncResult {
+  ssoToken: string | null;
+  ssoMarker: string | null;
+  isTombstone: boolean;
+  updatedAtMs: number;
+  clearedAtMs: number;
+}
+
+interface AndroidSharedSsoModule {
+  setAllowedSha256?: (csv: string) => void;
+  syncSsoState: () => Promise<AndroidSsoSyncResult>;
+  writeSsoSession: (ssoToken: string, ssoMarker: string) => Promise<string>;
+  clearSsoSession: () => Promise<void>;
+}
+
+let cachedAndroidSha256Configured = false;
+
+function getAndroidSharedSsoModule(): AndroidSharedSsoModule | null {
+  if (Platform.OS !== 'android') return null;
+  try {
+    // Optional lookup avoids hard runtime failures in Expo Go or test environments without the native module.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const expoModules = require('expo-modules-core') as {
+      requireOptionalNativeModule?: <T>(name: string) => T | null;
+    };
+    const mod = expoModules.requireOptionalNativeModule?.<AndroidSharedSsoModule>('SaiCommonsSharedSso') ?? null;
+    if (mod && !cachedAndroidSha256Configured) {
+      cachedAndroidSha256Configured = true;
+      const allowedSha256 = (process.env.EXPO_PUBLIC_ANDROID_SSO_SHA256 ?? '').trim();
+      if (allowedSha256) mod.setAllowedSha256?.(allowedSha256);
+    }
+    return mod;
+  } catch {
+    return null;
+  }
+}
+
+function isNativeSsoPlatform(): boolean {
+  return Platform.OS === 'ios' || Platform.OS === 'android';
+}
+
+function newSsoMarker(): string {
+  const randomUuid = globalThis.crypto?.randomUUID?.();
+  if (randomUuid) return randomUuid.slice(0, 12);
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function resolveIosSharedAccessGroup(): Promise<string | null> {
+  if (Platform.OS !== 'ios') return null;
+  if (resolvedIosAccessGroup !== undefined) return resolvedIosAccessGroup;
+  if (typeof SecureStore.getItemAsync !== 'function') {
+    resolvedIosAccessGroup = null;
+    return null;
+  }
+  for (const group of IOS_SHARED_KEYCHAIN_GROUPS) {
+    try {
+      await SecureStore.getItemAsync(SSO_MARKER_KEY, {
+        keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+        accessGroup: group,
+      });
+      resolvedIosAccessGroup = group;
+      return group;
+    } catch {
+      // Try next group (signed Team ID first, unsigned simulator FAKETEAMID second).
+    }
+  }
+  resolvedIosAccessGroup = null;
+  return null;
+}
+
+/** Save a shared iOS Keychain SSO token and fresh presence marker across same-team apps. */
+export async function saveSharedIosSsoToken(ssoToken: string): Promise<string | null> {
+  const accessGroup = await resolveIosSharedAccessGroup();
+  if (!accessGroup || typeof SecureStore.setItemAsync !== 'function') return null;
+  const marker = newSsoMarker();
+  try {
+    await Promise.all([
+      SecureStore.setItemAsync(SSO_TOKEN_KEY, ssoToken, {
+        keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+        accessGroup,
+      }),
+      SecureStore.setItemAsync(SSO_MARKER_KEY, marker, {
+        keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+        accessGroup,
+      }),
+    ]);
+    return marker;
+  } catch {
+    return null;
+  }
+}
+
+/** Read the shared iOS Keychain SSO token if Keychain Sharing is available. */
+export async function getSharedIosSsoToken(): Promise<string | null> {
+  const accessGroup = await resolveIosSharedAccessGroup();
+  if (!accessGroup || typeof SecureStore.getItemAsync !== 'function') return null;
+  try {
+    return await SecureStore.getItemAsync(SSO_TOKEN_KEY, {
+      keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+      accessGroup,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Remove the shared iOS Keychain SSO session token and presence marker. */
+export async function clearSharedIosSsoSession(): Promise<void> {
+  const accessGroup = await resolveIosSharedAccessGroup();
+  if (!accessGroup || typeof SecureStore.deleteItemAsync !== 'function') return;
+  try {
+    await Promise.all([
+      SecureStore.deleteItemAsync(SSO_TOKEN_KEY, {
+        keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+        accessGroup,
+      }),
+      SecureStore.deleteItemAsync(SSO_MARKER_KEY, {
+        keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+        accessGroup,
+      }),
+    ]);
+  } catch {
+    // Ignore Keychain cleanup errors on sign-out.
+  }
+}
+
+/** Read the cross-app web SSO presence marker cookie, if available. */
+export function getSsoPresenceMarker(): string | null {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
+  for (const part of document.cookie.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    if (part.slice(0, idx).trim() !== SSO_PRESENT_COOKIE_NAME) continue;
+    const rawValue = part.slice(idx + 1).trim();
+    if (!rawValue) return null;
+    try {
+      return decodeURIComponent(rawValue);
+    } catch {
+      return rawValue;
+    }
+  }
+  return null;
+}
+
+/** Save a shared native SSO token and fresh presence marker (iOS Keychain or Android ContentProvider). */
+export async function saveNativeSsoToken(ssoToken: string): Promise<string | null> {
+  if (Platform.OS === 'ios') return saveSharedIosSsoToken(ssoToken);
+  if (Platform.OS === 'android') {
+    const mod = getAndroidSharedSsoModule();
+    if (!mod) return null;
+    const marker = newSsoMarker();
+    try {
+      return await mod.writeSsoSession(ssoToken, marker);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Read the shared native SSO token across same-team iOS or signature-verified Android apps. */
+export async function getNativeSsoToken(): Promise<string | null> {
+  if (Platform.OS === 'ios') return getSharedIosSsoToken();
+  if (Platform.OS === 'android') {
+    const mod = getAndroidSharedSsoModule();
+    if (!mod) return null;
+    try {
+      const synced = await mod.syncSsoState();
+      return synced?.ssoToken ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Remove or tombstone the shared native SSO session across sibling apps. */
+export async function clearNativeSsoSession(): Promise<void> {
+  if (Platform.OS === 'ios') {
+    await clearSharedIosSsoSession();
+    return;
+  }
+  if (Platform.OS === 'android') {
+    const mod = getAndroidSharedSsoModule();
+    if (!mod) return;
+    try {
+      await mod.clearSsoSession();
+    } catch {
+      // Ignore native store cleanup errors on sign-out.
+    }
+  }
+}
+
+/** Read the cross-app SSO presence marker on web (cookie), iOS (Keychain), or Android (ContentProvider). */
+export async function readSsoPresenceMarker(): Promise<string | null> {
+  if (Platform.OS === 'web') return getSsoPresenceMarker();
+  if (Platform.OS === 'android') {
+    const mod = getAndroidSharedSsoModule();
+    if (!mod) return null;
+    try {
+      const synced = await mod.syncSsoState();
+      return synced?.ssoMarker ?? null;
+    } catch {
+      return null;
+    }
+  }
+  if (Platform.OS !== 'ios') return null;
+  const accessGroup = await resolveIosSharedAccessGroup();
+  if (!accessGroup || typeof SecureStore.getItemAsync !== 'function') return null;
+  try {
+    return await SecureStore.getItemAsync(SSO_MARKER_KEY, {
+      keychainService: IOS_SHARED_KEYCHAIN_SERVICE,
+      accessGroup,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Subscribe to browser tab focus, visibility, and bfcache restore events for web SSO sync. */
+export function subscribeWebSsoSync(onSync: () => void): () => void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') onSync();
+  };
+  window.addEventListener('focus', onSync);
+  window.addEventListener('pageshow', onSync);
+  document.addEventListener('visibilitychange', handleVisibility);
+  return () => {
+    window.removeEventListener('focus', onSync);
+    window.removeEventListener('pageshow', onSync);
+    document.removeEventListener('visibilitychange', handleVisibility);
+  };
+}
+
+/** Subscribe to web focus/visibility or native app foreground events for SSO sync. */
+export function subscribeSsoSync(onSync: () => void): () => void {
+  if (Platform.OS === 'web') return subscribeWebSsoSync(onSync);
+  if (!isNativeSsoPlatform() || typeof AppState?.addEventListener !== 'function') return () => {};
+  const subscription = AppState.addEventListener('change', (nextState) => {
+    if (nextState === 'active') onSync();
+  });
+  return () => subscription.remove();
+}
 
 /** Load token from secure storage */
 export async function loadToken(): Promise<string | null> {
@@ -82,7 +336,12 @@ export function configureApi(config: RequestConfig): void {
   requestConfig = config;
 }
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function request<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  options?: { skipAuth?: boolean; headers?: Record<string, string> },
+): Promise<T> {
   if (!requestConfig) {
     throw new ApiError('API not configured. Call configureApi() with baseUrl and apiKey.', 0, {});
   }
@@ -94,8 +353,9 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
   const headers: Record<string, string> = {
     'x-api-key': apiKey,
     'content-type': 'application/json',
+    ...(options?.headers ?? {}),
   };
-  const token = memoryToken;
+  const token = options?.skipAuth ? null : memoryToken;
   if (token) headers.authorization = `Bearer ${token}`;
   
   let response: Response;
@@ -104,6 +364,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      ...(Platform.OS === 'web' ? { credentials: 'include' as const } : {}),
     });
   } catch {
     throw new ApiError(
@@ -154,16 +415,81 @@ export async function register(email: string, name: string, centerId: number): P
 /** Verify OTP code */
 export async function verifyOtp(email: string, otpCode: string, config?: AuthConfig): Promise<LoginResult> {
   const endpoint = config?.verifyEndpoint ?? '/v1/verify-otp';
-  return request<LoginResult>(endpoint, 'POST', { email, otp_code: otpCode });
+  const result = await request<LoginResult>(endpoint, 'POST', { email, otp_code: otpCode }, {
+    headers: isNativeSsoPlatform() ? { 'x-native-sso': '1' } : undefined,
+  });
+  if (isNativeSsoPlatform() && result.sso_token) await saveNativeSsoToken(result.sso_token);
+  return result;
 }
 
 export async function reviewLogin(email: string, password: string): Promise<LoginResult> {
-  return request<LoginResult>('/v1/review-login', 'POST', { email, password });
+  const result = await request<LoginResult>('/v1/review-login', 'POST', { email, password }, {
+    headers: isNativeSsoPlatform() ? { 'x-native-sso': '1' } : undefined,
+  });
+  if (isNativeSsoPlatform() && result.sso_token) await saveNativeSsoToken(result.sso_token);
+  return result;
 }
 
-/** Get current session */
-export async function getSession(): Promise<{ user: User }> {
-  return request<{ user: User }>('/v1/session');
+/** Get current session, falling back to web SSO cookie or shared native iOS/Android SSO token. */
+export async function getSession(options?: { skipAuth?: boolean }): Promise<{ user: User; token?: string; sso_token?: string }> {
+  const exchangeSharedNativeSession = async () => {
+    const sharedSso = await getNativeSsoToken();
+    if (!sharedSso) throw new ApiError('Unauthorized', 401, {});
+    try {
+      const exchanged = await request<{ user: User; token?: string }>('/v1/session', 'GET', undefined, {
+        skipAuth: true,
+        headers: { 'x-sso-token': sharedSso },
+      });
+      if (exchanged.token) await setToken(exchanged.token);
+      return exchanged;
+    } catch (exchangeError) {
+      if (exchangeError instanceof ApiError && exchangeError.status === 401 && exchangeError.message !== 'Invalid or missing API key') {
+        await clearNativeSsoSession();
+      }
+      throw exchangeError;
+    }
+  };
+
+  if (isNativeSsoPlatform() && (options?.skipAuth || !memoryToken)) {
+    return exchangeSharedNativeSession();
+  }
+
+  try {
+    const result = await request<{ user: User; token?: string; sso_token?: string }>('/v1/session', 'GET', undefined, {
+      ...options,
+      headers: isNativeSsoPlatform() ? { 'x-native-sso': '1' } : undefined,
+    });
+    if (result.token) await setToken(result.token);
+    if (isNativeSsoPlatform() && result.sso_token && !(await readSsoPresenceMarker())) {
+      await saveNativeSsoToken(result.sso_token);
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401 && !options?.skipAuth && memoryToken) {
+      if (Platform.OS === 'web' && getSsoPresenceMarker()) {
+        const exchanged = await request<{ user: User; token?: string }>('/v1/session', 'GET', undefined, { skipAuth: true });
+        if (exchanged.token) await setToken(exchanged.token);
+        return exchanged;
+      }
+      if (isNativeSsoPlatform() && (await getNativeSsoToken())) {
+        return exchangeSharedNativeSession();
+      }
+    }
+    throw error;
+  }
+}
+
+/** Sign out locally and clear the shared web SSO cookie or native iOS/Android SSO session. */
+export async function logout(): Promise<void> {
+  if (Platform.OS === 'web' && requestConfig) {
+    try {
+      await request<{ ok?: boolean }>('/v1/logout', 'POST');
+    } catch {
+      // Clear local session even if the network request fails.
+    }
+  }
+  if (isNativeSsoPlatform()) await clearNativeSsoSession();
+  await setToken(null);
 }
 
 /** API object for backward compatibility */
@@ -172,6 +498,7 @@ export const api = {
   register,
   verifyOtp,
   getSession,
+  logout,
   centers: () => request<{ centers: Center[] }>('/v1/centers').then((result) => result.centers),
   saveCenter: (id: number | null, input: { name: string; badge_text_color: string; editor_ids: string[] }) =>
     request<{ center: Center }>(id === null ? '/v1/centers' : `/v1/centers/${id}`, id === null ? 'POST' : 'PUT', input),

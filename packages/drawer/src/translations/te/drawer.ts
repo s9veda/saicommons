@@ -9,12 +9,15 @@ const te: { [K in keyof typeof en]: string } = {
   centerNumber: 'కేంద్రం {id}', centerAccess: 'కేంద్రాలకు ప్రాప్యత', editorFor: 'ఈ కేంద్రాలకు సంపాదకుడు', allCenters: 'అన్ని కేంద్రాలు',
   associatedCenters: 'సంబంధిత కేంద్రాలు', manageCenters: 'కేంద్రాలను నిర్వహించండి', manageUsers: 'వినియోగదారులను నిర్వహించండి',
   centersAndEditors: 'కేంద్రాలు మరియు సంపాదకుల ప్రాప్యత', usersAndAccess: 'వినియోగదారులు, పాత్రలు మరియు కేంద్రాల ప్రాప్యత',
-  signOut: 'సైన్ అవుట్', signedOut: 'సైన్ అవుట్ అయ్యారు', signIn: 'సైన్ ఇన్', signUp: 'ఖాతా సృష్టించండి',
+  signOut: 'సైన్ అవుట్', signedOut: 'సైన్ అవుట్ అయ్యారు', signIn: 'సైన్ ఇన్',
+  signInHint: 'ఇమెయిల్ ద్వారా ఒకసారి ఉపయోగించే కోడ్ పొందండి', signUp: 'ఖాతా సృష్టించండి',
+  signUpHint: 'ప్రాప్యత కోసం కేంద్రంతో నమోదు చేసుకోండి',
   fullName: 'పూర్తి పేరు', email: 'ఇమెయిల్', selectCenter: 'కేంద్రాన్ని ఎంచుకోండి', loadingCenters: 'కేంద్రాలు లోడ్ అవుతున్నాయి...',
   noCentersAvailable: 'కేంద్రాలు అందుబాటులో లేవు.', retry: 'మళ్లీ ప్రయత్నించండి', sendCode: 'సైన్ ఇన్ కోడ్ పంపండి',
   sending: 'పంపుతున్నాము...', verifyCode: 'కోడ్ ధృవీకరించండి', verifying: 'ధృవీకరిస్తున్నాము...', differentEmail: 'వేరే ఇమెయిల్ ఉపయోగించండి',
   resend: 'కోడ్ మళ్లీ పంపండి', codeSent: 'ఈ ఇమెయిల్ నమోదైన ఖాతాకు చెందినదైతే, 6 అంకెల కోడ్ పంపబడింది.',
   genericError: 'ఏదో తప్పు జరిగింది', verifyTitle: 'మీ కోడ్ ధృవీకరించండి', review: 'యాప్ స్టోర్ సమీక్ష ప్రాప్యత',
+  reviewHint: 'అందించిన వివరాలతో యాప్ సమీక్షకుల కోసం',
   reviewPassword: 'సమీక్ష పాస్‌వర్డ్', reviewSignIn: 'సమీక్ష కోసం సైన్ ఇన్', retryCountdown: '{time} తర్వాత మళ్లీ ప్రయత్నించండి.',
   loadCentersError: 'కేంద్రాలను లోడ్ చేయలేకపోయాము.', clearSessionError: 'సేవ్ చేసిన సెషన్‌ను తొలగించలేకపోయాము. మళ్లీ ప్రయత్నించండి.',
   managementLoadError: 'నిర్వహణ వివరాలను లోడ్ చేయలేకపోయాము.', backToProfile: 'ప్రొఫైల్‌కు తిరిగి వెళ్లండి',
@@ -44,7 +47,7 @@ const te: { [K in keyof typeof en]: string } = {
   name: 'పేరు', gender: 'లింగం', notSet: 'పేర్కొనలేదు', male: 'పురుషుడు', female: 'మహిళ', boy: 'బాలుడు', girl: 'బాలిక', other: 'ఇతర',
   adminFullAccess: 'నిర్వాహకుడు (పూర్తి ప్రాప్యత)', signedOutDescription: 'మీ ఖాతాను యాక్సెస్ చేయడానికి సైన్ ఇన్ చేయండి.',
   registrationDescription: 'ఆమోదం కోసం నమోదు చేసుకోండి. ఖాతా ఆమోదించబడిన తర్వాత సైన్ ఇన్ చేయవచ్చు.',
-  welcome: 'Sai Commons కు స్వాగతం. మీరు సైన్ ఇన్ అయ్యారు.', privacy: 'గోప్యతా విధానం',
+  welcome: 'Sai Commons కు స్వాగతం. మీరు సైన్ ఇన్ అయ్యారు.', privacy: 'గోప్యతా విధానం', alphabetIndex: 'అక్షర సూచిక',
 };
 
 export default te;

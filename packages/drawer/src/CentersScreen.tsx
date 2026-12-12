@@ -55,21 +55,38 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
         keyExtractor={(center) => String(center.id)}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 28 }}
-        renderItem={({ item: center }) => (
-        <View style={managementStyles.content}><View style={managementStyles.row}>
-          <View style={{ width: 7, height: 30, borderRadius: 4, backgroundColor: center.badge_text_color, marginRight: 4 }} />
-          <View style={managementStyles.rowCopy}>
-            <Text numberOfLines={1} style={managementStyles.rowName}>{center.name}</Text>
-            <Text style={managementStyles.rowMeta}>
-              {t(center.member_count === 1 ? 'countMember' : 'countMembers', { count: center.member_count })} · {t(center.editor_ids.length === 1 ? 'countEditor' : 'countEditors', { count: center.editor_ids.length })}
-            </Text>
-            {center.editor_ids.length > 0 && <Text numberOfLines={2} style={managementStyles.rowMeta}>
-              {center.editor_ids.map((id) => usersById.get(id)?.name ?? t('unknown')).join(', ')}
-            </Text>}
-          </View>
-          <RowActions name={center.name} onEdit={() => setEditing(center)} onDelete={() => void remove(center)} />
-        </View></View>
-        )}
+        renderItem={({ item: center }) => {
+          const centerColor = center.badge_text_color || DEFAULT_COLOR;
+          return (
+            <View style={managementStyles.content}><View style={managementStyles.row}>
+              <View
+                accessibilityLabel={centerColor}
+                style={{
+                  width: 14,
+                  height: 14,
+                  borderRadius: 7,
+                  backgroundColor: centerColor,
+                  borderWidth: 1,
+                  borderColor: 'rgba(0,0,0,0.15)',
+                  marginRight: 4,
+                }}
+              />
+              <View style={managementStyles.rowCopy}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <Badge label={center.name} color={centerColor} />
+                  <Text style={[managementStyles.rowMeta, { marginTop: 0 }]}>{centerColor}</Text>
+                </View>
+                <Text style={managementStyles.rowMeta}>
+                  {t(center.member_count === 1 ? 'countMember' : 'countMembers', { count: center.member_count })} · {t(center.editor_ids.length === 1 ? 'countEditor' : 'countEditors', { count: center.editor_ids.length })}
+                </Text>
+                {center.editor_ids.length > 0 && <Text numberOfLines={2} style={managementStyles.rowMeta}>
+                  {center.editor_ids.map((id) => usersById.get(id)?.name ?? t('unknown')).join(', ')}
+                </Text>}
+              </View>
+              <RowActions name={center.name} onEdit={() => setEditing(center)} onDelete={() => void remove(center)} />
+            </View></View>
+          );
+        }}
         ListEmptyComponent={<Text style={managementStyles.empty}>{t(centers.length === 0 ? 'noCentersYet' : 'noCentersFound')}</Text>}
       />
       {editing && (

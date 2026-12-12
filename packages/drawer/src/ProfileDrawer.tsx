@@ -126,7 +126,7 @@ export function ProfileDrawer({
                         {signedInContent ? signedInContent : (
                           <>
                             {renderDefaultAccessSection(styles, colors, user, t)}
-                            {renderCenterAccessSection(styles, colors, user, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.name])), needsCenters && (currentCenters?.loading ?? true), currentCenters?.error ?? '', () => setCentersRevision((value) => value + 1), t)}
+                            {renderCenterAccessSection(styles, colors, user, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.name])), needsCenters && (currentCenters?.loading ?? true), currentCenters?.error ?? '', () => setCentersRevision((value) => value + 1), t, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.badge_text_color])))}
                           </>
                         )}
                         {enableManagement && canManageCenters && (

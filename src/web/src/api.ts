@@ -1,4 +1,16 @@
-export { ApiError, api, loadToken, setToken, type Center, type User } from '@saicommons/drawer';
+export {
+  ApiError,
+  api,
+  getSsoPresenceMarker,
+  loadToken,
+  logout,
+  readSsoPresenceMarker,
+  setToken,
+  subscribeSsoSync,
+  subscribeWebSsoSync,
+  type Center,
+  type User,
+} from '@saicommons/drawer';
 
 export const apiConfig = {
   baseUrl: (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, ''),

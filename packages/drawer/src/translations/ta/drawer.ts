@@ -9,12 +9,15 @@ const ta: { [K in keyof typeof en]: string } = {
   centerNumber: 'மையம் {id}', centerAccess: 'மைய அணுகல்', editorFor: 'இவற்றின் திருத்துபவர்', allCenters: 'அனைத்து மையங்களும்',
   associatedCenters: 'தொடர்புடைய மையங்கள்', manageCenters: 'மையங்களை நிர்வகி', manageUsers: 'பயனர்களை நிர்வகி',
   centersAndEditors: 'மையங்கள் மற்றும் திருத்துபவர் அணுகல்', usersAndAccess: 'பயனர்கள், பொறுப்புகள் மற்றும் மைய அணுகல்',
-  signOut: 'வெளியேறு', signedOut: 'வெளியேறியுள்ளீர்கள்', signIn: 'உள்நுழை', signUp: 'கணக்கை உருவாக்கு',
+  signOut: 'வெளியேறு', signedOut: 'வெளியேறியுள்ளீர்கள்', signIn: 'உள்நுழை',
+  signInHint: 'மின்னஞ்சல் மூலம் ஒருமுறை குறியீட்டைப் பெறுக', signUp: 'கணக்கை உருவாக்கு',
+  signUpHint: 'அணுகல் கோர ஒரு மையத்துடன் பதிவுசெய்க',
   fullName: 'முழுப் பெயர்', email: 'மின்னஞ்சல்', selectCenter: 'ஒரு மையத்தைத் தேர்ந்தெடு', loadingCenters: 'மையங்கள் ஏற்றப்படுகின்றன...',
   noCentersAvailable: 'மையங்கள் எதுவும் இல்லை.', retry: 'மீண்டும் முயற்சி', sendCode: 'உள்நுழைவுக் குறியீட்டை அனுப்பு',
   sending: 'அனுப்பப்படுகிறது...', verifyCode: 'குறியீட்டைச் சரிபார்', verifying: 'சரிபார்க்கப்படுகிறது...', differentEmail: 'வேறு மின்னஞ்சலைப் பயன்படுத்து',
   resend: 'குறியீட்டை மீண்டும் அனுப்பு', codeSent: 'இந்த மின்னஞ்சல் பதிவுசெய்த கணக்கைச் சேர்ந்ததாக இருந்தால், 6 இலக்கக் குறியீடு அனுப்பப்பட்டுள்ளது.',
   genericError: 'ஏதோ தவறு நடந்துவிட்டது', verifyTitle: 'உங்கள் குறியீட்டைச் சரிபார்க்கவும்', review: 'ஆப் ஸ்டோர் மதிப்பாய்வு அணுகல்',
+  reviewHint: 'வழங்கப்பட்ட விவரங்களுடன் ஆப் மதிப்பாய்வாளர்களுக்கு',
   reviewPassword: 'மதிப்பாய்வு கடவுச்சொல்', reviewSignIn: 'மதிப்பாய்வுக்கு உள்நுழை', retryCountdown: '{time} இல் மீண்டும் முயற்சிக்கவும்.',
   loadCentersError: 'மையங்களை ஏற்ற முடியவில்லை.', clearSessionError: 'சேமித்த அமர்வை நீக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
   managementLoadError: 'நிர்வாகத் தரவை ஏற்ற முடியவில்லை.', backToProfile: 'சுயவிவரத்திற்குத் திரும்பு',
@@ -44,7 +47,7 @@ const ta: { [K in keyof typeof en]: string } = {
   name: 'பெயர்', gender: 'பாலினம்', notSet: 'குறிப்பிடவில்லை', male: 'ஆண்', female: 'பெண்', boy: 'சிறுவன்', girl: 'சிறுமி', other: 'மற்றவை',
   adminFullAccess: 'நிர்வாகி (முழு அணுகல்)', signedOutDescription: 'உங்கள் கணக்கை அணுக உள்நுழையவும்.',
   registrationDescription: 'அங்கீகாரம் கோரப் பதிவுசெய்யவும். கணக்கு அங்கீகரிக்கப்பட்டதும் உள்நுழையலாம்.',
-  welcome: 'Sai Commons க்கு வரவேற்கிறோம். நீங்கள் உள்நுழைந்துள்ளீர்கள்.', privacy: 'தனியுரிமைக் கொள்கை',
+  welcome: 'Sai Commons க்கு வரவேற்கிறோம். நீங்கள் உள்நுழைந்துள்ளீர்கள்.', privacy: 'தனியுரிமைக் கொள்கை', alphabetIndex: 'அகரவரிசை குறியீடு',
 };
 
 export default ta;

@@ -18,12 +18,13 @@ type AuthSection = 'signin' | 'signup' | 'review';
 const pendingApprovalMessage = 'Your registration is awaiting admin approval. You will be able to sign in once it is approved.';
 
 const authKeys = {
-  signedOut: 'signedOut', signIn: 'signIn', signUp: 'signUp', name: 'fullName',
+  signedOut: 'signedOut', signIn: 'signIn', signInHint: 'signInHint',
+  signUp: 'signUp', signUpHint: 'signUpHint', name: 'fullName',
   email: 'email', center: 'selectCenter', loadingCenters: 'loadingCenters',
   noCenters: 'noCentersAvailable', retry: 'retry', send: 'sendCode', sending: 'sending',
   verify: 'verifyCode', verifying: 'verifying', differentEmail: 'differentEmail',
   resend: 'resend', sent: 'codeSent', genericError: 'genericError', verifyTitle: 'verifyTitle',
-  review: 'review', reviewPassword: 'reviewPassword', reviewSignIn: 'reviewSignIn',
+  review: 'review', reviewHint: 'reviewHint', reviewPassword: 'reviewPassword', reviewSignIn: 'reviewSignIn',
 } as const satisfies Record<string, TranslationKey>;
 
 export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, signedOutDescription, enableRegistration = false, translateAuth }: LoginScreenProps) {
@@ -50,7 +51,11 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   const theme = themeOverride ? createTheme({ ...inheritedTheme, ...themeOverride }) : inheritedTheme;
   const drawerStyles = getDrawerStyles(theme);
   const styles = createStyles(theme);
-  const t = (key: keyof typeof authKeys) => translateAuth ? translateAuth(key) : translate(authKeys[key]);
+  const t = (key: keyof typeof authKeys) => {
+    if (!translateAuth) return translate(authKeys[key]);
+    const custom = translateAuth(key);
+    return custom && custom !== key ? custom : translate(authKeys[key]);
+  };
   const enableReviewLogin = authConfig?.enableReviewLogin === true
     && (Platform.OS === 'ios' || Platform.OS === 'android' || (Platform.OS === 'web' && authConfig.enableReviewLoginOnWeb === true));
   const selectedCenter = centers?.find((center) => center.id === centerId);
@@ -146,7 +151,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   };
   const signInForReview = () => run('review', async () => completeSignIn(await reviewLogin(reviewEmail.trim(), password)));
 
-  function sectionHeader(section: AuthSection, label: keyof typeof authKeys) {
+  function sectionHeader(section: AuthSection, label: keyof typeof authKeys, hint: keyof typeof authKeys) {
     const expanded = expandedSection === section;
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={{ expanded, disabled: busy }} disabled={busy}
@@ -160,8 +165,11 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
           setCentersOpen(false);
           setExpandedSection(expanded ? null : section);
         }}
-        style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text accessibilityRole="header" style={[drawerStyles.sectionTitle, { flex: 1 }]}>{t(label)}</Text>
+        style={{ minHeight: expanded ? 44 : 54, paddingVertical: expanded ? 0 : 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={[drawerStyles.sectionTitle]}>{t(label)}</Text>
+          {!expanded && <Text style={{ color: theme.muted, fontSize: 10, marginTop: 4 }}>{t(hint)}</Text>}
+        </View>
         <ChevronDown color={theme.muted} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
       </Pressable>
     );
@@ -197,7 +205,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
           {signedOutDescription ? <Text style={[drawerStyles.email, { lineHeight: 20, marginTop: 8 }]}>{signedOutDescription}</Text> : null}
         </View>
         <View style={sectionStyle}>
-          {sectionHeader('signin', 'signIn')}
+          {sectionHeader('signin', 'signIn', 'signInHint')}
           {expandedSection === 'signin' && (
             <View style={{ paddingBottom: 16 }}>
               {verification?.flow === 'signin' ? verificationContent : (
@@ -212,7 +220,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
         </View>
         {enableRegistration && (
           <View style={sectionStyle}>
-            {sectionHeader('signup', 'signUp')}
+            {sectionHeader('signup', 'signUp', 'signUpHint')}
             {expandedSection === 'signup' && (
               <View style={{ paddingBottom: 16 }}>
                 {verification?.flow === 'signup' ? verificationContent : (
@@ -229,17 +237,31 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
                                 accessibilityState={{ expanded: centersOpen, disabled: busy }} disabled={busy}
                                 onPress={() => setCentersOpen(!centersOpen)}
                                 style={{ minHeight: 44, borderWidth: 1, borderColor: theme.border, borderRadius: 6, backgroundColor: theme.surface, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                                <Text numberOfLines={1} style={{ color: centerId === null ? theme.muted : theme.text, fontSize: 14, flex: 1 }}>
-                                  {selectedCenter?.name ?? t('center')}
-                                </Text>
+                                {selectedCenter ? (
+                                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                    {selectedCenter.badge_text_color ? (
+                                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selectedCenter.badge_text_color }} />
+                                    ) : null}
+                                    <Text numberOfLines={1} style={{ color: selectedCenter.badge_text_color || theme.text, fontSize: 14, fontWeight: '600', flex: 1 }}>
+                                      {selectedCenter.name}
+                                    </Text>
+                                  </View>
+                                ) : (
+                                  <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 14, flex: 1 }}>
+                                    {t('center')}
+                                  </Text>
+                                )}
                                 <ChevronDown color={theme.muted} size={16} />
                               </Pressable>
                               {centersOpen && (
                                 <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 180, borderWidth: 1, borderColor: theme.border, borderRadius: 6, backgroundColor: theme.surface, marginTop: 4 }}>
                                   {centers.map((center) => (
                                     <Pressable key={center.id} accessibilityRole="radio" accessibilityState={{ checked: centerId === center.id, disabled: busy }} disabled={busy}
-                                      onPress={() => { setCenterId(center.id); setCentersOpen(false); }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
-                                      <Text style={{ color: centerId === center.id ? theme.primary : theme.text, fontSize: 14, fontWeight: centerId === center.id ? '700' : '400' }}>{center.name}</Text>
+                                      onPress={() => { setCenterId(center.id); setCentersOpen(false); }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}>
+                                      {center.badge_text_color ? (
+                                        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: center.badge_text_color }} />
+                                      ) : null}
+                                      <Text style={{ color: center.badge_text_color || (centerId === center.id ? theme.primary : theme.text), fontSize: 14, fontWeight: centerId === center.id ? '700' : '600' }}>{center.name}</Text>
                                     </Pressable>
                                   ))}
                                 </ScrollView>
@@ -258,7 +280,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
         )}
         {enableReviewLogin && (
           <View style={sectionStyle}>
-            {sectionHeader('review', 'review')}
+            {sectionHeader('review', 'review', 'reviewHint')}
             {expandedSection === 'review' && (
               <View style={{ paddingBottom: 16 }}>
                 <Field label={t('email')} labelStyle={fieldLabelStyle} value={reviewEmail} onChangeText={setReviewEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />

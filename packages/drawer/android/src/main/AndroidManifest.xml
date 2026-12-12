@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <package android:name="org.s9veda.saicommons" />
+    <package android:name="org.s9veda.saibhajanstudio" />
+    <package android:name="org.s9veda.saimantrajapam" />
+  </queries>
+  <application>
+    <provider
+      android:name="org.s9veda.saicommons.sso.SharedSsoProvider"
+      android:authorities="${applicationId}.saicommons.sso"
+      android:exported="true" />
+  </application>
+</manifest>

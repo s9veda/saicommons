@@ -271,19 +271,12 @@ build/submit commands may download the latest EAS CLI through `npx`.
 Web exports use the public app settings in `env/.prod.vars`, overridden by
 `env/.prod.vars.web` when present. They are embedded during the local export;
 Worker secrets cannot change the already-built app. Web deployment builds
-`src/dist` and publishes it as static assets to the `saicommons-web` Worker;
-it requires Wrangler authentication. The API remains a separate Worker.
-For a web Worker without a same-origin API proxy, set `EXPO_PUBLIC_API_URL`
-to the API's HTTPS URL and allow the web origin in the API's `ALLOWED_ORIGINS`.
-The `workers.dev` test address is a different origin from the custom domain.
-
-To migrate `saicommons.s9veda.org` from Pages, first deploy and verify the
-Worker at its `workers.dev` address. Record the current Pages custom-domain and
-DNS settings for rollback. Then follow Cloudflare's
-[Pages-to-Workers migration guide](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/)
-to move the custom domain and verify it; the cutover can interrupt traffic.
-Keep the Pages project until the new deployment is verified. No custom domain
-is attached automatically by this configuration.
+`src/dist` and publishes it as static assets to the `saicommons-web` Cloudflare
+Worker (`src/web/wrangler.jsonc`), which binds the route `saicommons.s9veda.org/*`
+in zone `s9veda.org`. The API runs as a separate Cloudflare Worker (`saicommons-api`,
+`src/api/wrangler.jsonc`). Set `EXPO_PUBLIC_API_URL` to the API Worker's HTTPS URL
+(e.g. `https://saicommons-api.s9veda.org`) and allow the web origin (`https://saicommons.s9veda.org`)
+in the API's `ALLOWED_ORIGINS`.
 
 API deployment
 uses `src/api/wrangler.jsonc` and requires `env/.prod.vars` in
@@ -295,7 +288,7 @@ secrets to the web Worker.
 
 ## App configuration
 
-The admin icon source is `src/web/assets/admin-icon-source.png`. The Expo assets and checked-in iOS and Android launcher resources contain platform-sized variants; rebuild and reinstall the native apps after changing them.
+The admin icon source is `src/web/assets/admin-icon-source.png`. Expo CNG generates the iOS and Android launcher resources from `src/app.json` during native prebuild and EAS builds; rebuild and reinstall the native apps after changing them.
 
 If Java is not on your path on macOS, Android Studio's bundled JDK can be used with `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` before running the Android command.
 
@@ -307,21 +300,19 @@ For example, to update an individual secret without deploying, run
 `npx wrangler secret put SESSION_SECRET --config src/api/wrangler.jsonc`
 from the repository root and provide the value at the prompt.
 
-The Worker has no Wrangler `routes`; expose it at a hostname (e.g. `auth.s9veda.org`) or behind a proxy path that strips its prefix. Paths are rooted at `/v1`.
+The API Worker (`saicommons-api`) has no Wrangler `routes` in `src/api/wrangler.jsonc`; expose it at its Cloudflare Workers custom domain (e.g. `saicommons-api.s9veda.org`). Paths are rooted at `/v1`.
 
 ## Validation
 
 ```sh
 npm run typecheck
+npm run typecheck:app
 npm run typecheck:drawer
-node --stack-size=8192 src/node_modules/typescript/bin/tsc --noEmit -p src/web/tsconfig.json
-node --test scripts/scripts.test.mjs packages/drawer/src/*.test.mjs src/web/App.test.mjs src/web/src/*.test.mjs
-node --test tests/database-preflight.test.mjs
+npm test
 npm run smoke
 ./scripts/build-web.sh
 ```
 
-The app typecheck uses a larger Node stack because `npm run typecheck:app`
-can overflow with the current TypeScript configuration. The smoke test
+The smoke test
 bundles the Worker and exercises it with in-memory SQLite and
 mocked Turso/Brevo requests; it does not deploy or test live services.

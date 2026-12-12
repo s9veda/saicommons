@@ -8,8 +8,9 @@
     "ios": "node ../scripts/app-env.mjs .dev.vars --platform ios expo run:ios",
     "android": "node ../scripts/app-env.mjs .dev.vars --platform android expo run:android",
     "web": "node ../scripts/app-env.mjs .dev.vars --platform web expo start --web",
-    "typecheck": "tsc --noEmit -p web/tsconfig.json",
-    "build-web": "node ../scripts/app-env.mjs .prod.vars --platform web expo export -p web --output-dir dist",
+    "typecheck": "node --stack-size=8192 ./node_modules/typescript/bin/tsc --noEmit",
+    "export:web": "node ../scripts/app-env.mjs .prod.vars --platform web expo export -p web --output-dir dist",
+    "build-web": "npm run export:web --",
     "eas-build-post-install": "node eas-app-env.cjs",
     "deploy": "../scripts/deploy-web.sh"
   },
@@ -31,6 +32,13 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
+  },
+  "expo": {
+    "autolinking": {
+      "searchPaths": [
+        "../packages"
+      ]
+    }
   },
   "overrides": {
     "@expo/fingerprint": {

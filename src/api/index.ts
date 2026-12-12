@@ -1,7 +1,8 @@
 import { IntegrityConflict, ManagementAuthorizationLost, query, transaction, type Row } from './turso';
 import {
-  CLIENT_ID, HttpError, bearerClaims, equalHex, hmacHex, identifyClient, issueToken, json, normalizeEmail, readJson, sha256,
-  type Ctx, type Env,
+  CLIENT_ID, HttpError, appendSsoCookies, bearerClaims, clearSsoCookies, equalHex, hmacHex, identifyClient,
+  issueSsoToken, issueToken, json, normalizeEmail, readJson, sha256, ssoClaims,
+  type Ctx, type Env, type SessionClaims,
 } from './common';
 import { USER_SELECT, assertCentersExist, parseProfile, publicUser, type Profile, type UserRow } from './users';
 import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminSetApproval, adminUpdate } from './admin';
@@ -212,9 +213,8 @@ async function registerName({ request, env, client }: Ctx): Promise<Response> {
       args: [id, profile.name, nameKey(profile.name), profile.gender, JSON.stringify(profile.associated_centers), '[]', now, now],
     },
   ]);
-  const token = await issueToken(env, id, client, 0, 'name');
   const { rows } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [id]);
-  return json(201, { user: publicUser(rows[0] as unknown as UserRow), token });
+  return sessionAuthResponse(request, env, client, 201, rows[0] as unknown as UserRow, 0, 'name');
 }
 
 async function login({ request, env, client }: Ctx): Promise<Response> {
@@ -284,10 +284,7 @@ async function reviewLogin({ request, env, client }: Ctx): Promise<Response> {
   const user = rows[0] as unknown as UserRow | undefined;
   if (!user || user.approval_status !== 'approved' || !isReviewUser(user, config)) throw new HttpError(401, 'Invalid review credentials');
   await query(env, 'UPDATE users SET last_login_at = ? WHERE id = ?', [new Date().toISOString(), user.id]);
-  return json(200, {
-    user: publicUser(user),
-    token: await issueToken(env, user.id, client, Number(user.session_version), 'review', undefined, await reviewBinding(env, config)),
-  });
+  return sessionAuthResponse(request, env, client, 200, user, Number(user.session_version), 'review', undefined, await reviewBinding(env, config));
 }
 
 async function verifyOtp({ request, env, client }: Ctx): Promise<Response> {
@@ -348,12 +345,31 @@ async function verifyOtp({ request, env, client }: Ctx): Promise<Response> {
   const userId = String(updated.rows[0].id);
   const { rows: users } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [userId]);
   const user = users[0] as unknown as UserRow;
-  return json(200, { user: publicUser(user), token: await issueToken(env, userId, client, Number(user.session_version), 'otp', email) });
+  return sessionAuthResponse(request, env, client, 200, user, Number(user.session_version), 'otp', email);
 }
 
-async function currentUser(request: Request, env: Env, client: string): Promise<UserRow | null> {
-  const claims = await bearerClaims(request, env);
-  if (!claims || claims.client !== client) return null;
+async function sessionAuthResponse(
+  request: Request,
+  env: Env,
+  client: string,
+  status: number,
+  user: UserRow,
+  version: number,
+  authentication: 'otp' | 'name' | 'review',
+  verifiedEmail?: string,
+  reviewBindingValue?: string,
+): Promise<Response> {
+  const [token, ssoToken] = await Promise.all([
+    issueToken(env, user.id, client, version, authentication, verifiedEmail, reviewBindingValue),
+    issueSsoToken(env, user.id, version, authentication, verifiedEmail, reviewBindingValue),
+  ]);
+  const includeNativeSso = request.headers.get('x-native-sso') === '1' && !request.headers.get('origin');
+  const response = json(status, { user: publicUser(user), token, ...(includeNativeSso ? { sso_token: ssoToken } : {}) });
+  appendSsoCookies(response, request, ssoToken);
+  return response;
+}
+
+async function resolveUserFromClaims(env: Env, client: string, claims: SessionClaims): Promise<UserRow | null> {
   const { rows } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [claims.sub]);
   const user = rows[0] as unknown as UserRow | undefined;
   if (!user || Number(user.session_version) !== claims.version || user.approval_status !== 'approved') return null;
@@ -365,17 +381,40 @@ async function currentUser(request: Request, env: Env, client: string): Promise<
   return user;
 }
 
+async function currentUser(request: Request, env: Env, client: string): Promise<UserRow | null> {
+  const claims = await bearerClaims(request, env);
+  if (!claims || claims.client !== client) return null;
+  return resolveUserFromClaims(env, client, claims);
+}
+
 async function session({ request, env, client }: Ctx): Promise<Response> {
-  const user = await currentUser(request, env, client);
+  const bearer = await bearerClaims(request, env);
+  const sso = bearer ? null : await ssoClaims(request, env);
+  const claims = bearer ?? sso;
+  if (!claims || (bearer && claims.client !== client)) throw new HttpError(401, 'Unauthorized');
+  const user = await resolveUserFromClaims(env, client, claims);
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
-  const claims = await bearerClaims(request, env);
-  const authentication = claims?.authentication ?? null;
+  const authentication = claims.authentication ?? null;
   if ((profile.is_admin || profile.editor_for.length > 0) && authentication !== 'otp' && authentication !== 'review') {
     throw new HttpError(401, 'Sign in with email to use privileged access');
   }
-  const verifiedEmail = authentication === 'otp' && claims?.verifiedEmail === profile.email ? profile.email : null;
-  return json(200, { user: profile, authentication, verified_email: verifiedEmail });
+  const verifiedEmail = authentication === 'otp' && claims.verifiedEmail === profile.email ? profile.email : null;
+  if (!bearer && authentication) {
+    const token = await issueToken(env, user.id, client, Number(user.session_version), authentication, claims.verifiedEmail ?? undefined, claims.reviewBinding ?? undefined);
+    return json(200, { user: profile, token, authentication, verified_email: verifiedEmail });
+  }
+  const includeNativeSso = request.headers.get('x-native-sso') === '1' && !request.headers.get('origin');
+  const ssoToken = includeNativeSso && authentication
+    ? await issueSsoToken(env, user.id, Number(user.session_version), authentication, claims.verifiedEmail ?? undefined, claims.reviewBinding ?? undefined)
+    : undefined;
+  return json(200, { user: profile, authentication, verified_email: verifiedEmail, ...(ssoToken ? { sso_token: ssoToken } : {}) });
+}
+
+async function logout({ request }: Ctx): Promise<Response> {
+  const response = json(200, { ok: true });
+  clearSsoCookies(response, request);
+  return response;
 }
 
 type Auth = 'client' | 'admin' | 'user-management';
@@ -387,6 +426,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/v1\/review-login$/, auth: 'client', handler: reviewLogin },
   { method: 'POST', pattern: /^\/v1\/verify-otp$/, auth: 'client', handler: verifyOtp },
   { method: 'GET', pattern: /^\/v1\/session$/, auth: 'client', handler: session },
+  { method: 'POST', pattern: /^\/v1\/logout$/, auth: 'client', handler: logout },
   { method: 'GET', pattern: /^\/v1\/centers$/, auth: 'client', handler: listCenters },
   { method: 'GET', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'client', handler: getCenter },
   { method: 'POST', pattern: /^\/v1\/centers$/, auth: 'admin', handler: createCenter },
@@ -464,7 +504,12 @@ export default {
     let cors: Record<string, string> = {};
     if (origin) {
       if (!isAllowedOrigin(env, origin)) return json(403, { error: 'Origin not allowed' });
-      cors = { 'access-control-allow-origin': origin, 'access-control-expose-headers': 'Retry-After', vary: 'Origin' };
+      cors = {
+        'access-control-allow-origin': origin,
+        'access-control-allow-credentials': 'true',
+        'access-control-expose-headers': 'Retry-After',
+        vary: 'Origin',
+      };
     }
     if (request.method === 'OPTIONS') {
       return new Response(null, {

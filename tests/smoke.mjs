@@ -888,4 +888,176 @@ assert.equal((await call('/v1/admin/users', { bearer: reviewSession.token, e: re
 } })).status, 403);
 assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE name = 'Review Race'").get().n, 0);
 
+// Cross-app web SSO cookies, CORS credentials, client-scoped token exchange, and logout
+const ssoEnv = {
+  ...env,
+  ALLOWED_ORIGINS: 'https://*.s9veda.org, http://localhost:*',
+  API_KEYS: 'commons-web=commons-key, studio-web=studio-key, mantra-web=mantra-key',
+};
+const ssoPreflight = await worker.fetch(new Request('https://saicommons-api.s9veda.org/v1/session', {
+  method: 'OPTIONS',
+  headers: { origin: 'https://saibhajanstudio.s9veda.org' },
+}), ssoEnv);
+assert.equal(ssoPreflight.status, 204);
+assert.equal(ssoPreflight.headers.get('access-control-allow-origin'), 'https://saibhajanstudio.s9veda.org');
+assert.equal(ssoPreflight.headers.get('access-control-allow-credentials'), 'true');
+
+const ssoUser = (await (await admin('/v1/admin/users', { body: {
+  name: 'SSO Member', email: 'sso@example.org', associated_centers: [c1.id], editor_for: [c1.id],
+} })).json()).user;
+expire();
+await call('/v1/login', { body: { email: ssoUser.email }, key: 'commons-key', e: ssoEnv });
+const ssoVerifyRes = await worker.fetch(new Request('https://saicommons-api.s9veda.org/v1/verify-otp', {
+  method: 'POST',
+  headers: {
+    'content-type': 'application/json',
+    'cf-connecting-ip': `10.0.0.${++ip}`,
+    'x-api-key': 'commons-key',
+    origin: 'https://app.s9veda.org',
+  },
+  body: JSON.stringify({ email: ssoUser.email, otp_code: lastCode() }),
+}), ssoEnv);
+assert.equal(ssoVerifyRes.status, 200);
+assert.equal(ssoVerifyRes.headers.get('access-control-allow-credentials'), 'true');
+const verifyCookies = ssoVerifyRes.headers.getSetCookie();
+assert.equal(verifyCookies.length, 2);
+const sessionSetCookie = verifyCookies.find((c) => c.startsWith('sc_sso_session='));
+const presentSetCookie = verifyCookies.find((c) => c.startsWith('sc_sso_present='));
+assert.ok(sessionSetCookie?.includes('HttpOnly'));
+assert.ok(sessionSetCookie?.includes('Domain=.s9veda.org'));
+assert.ok(sessionSetCookie?.includes('SameSite=Lax'));
+assert.ok(sessionSetCookie?.includes('Secure'));
+assert.ok(presentSetCookie && !presentSetCookie.includes('HttpOnly'));
+assert.ok(presentSetCookie.includes('Domain=.s9veda.org'));
+const ssoCookiePair = sessionSetCookie.split(';')[0];
+const ssoRawToken = decodeURIComponent(ssoCookiePair.split('=')[1]);
+
+// SSO cookie token itself must NOT be accepted as Authorization: Bearer
+assert.equal((await call('/v1/session', { method: 'GET', bearer: ssoRawToken, key: 'studio-key', e: ssoEnv })).status, 401);
+
+// Second app exchanges SSO cookie for its own client-scoped Bearer token
+const exchangeRes = await worker.fetch(new Request('https://saicommons-api.s9veda.org/v1/session', {
+  method: 'GET',
+  headers: {
+    'x-api-key': 'studio-key',
+    origin: 'https://saibhajanstudio.s9veda.org',
+    cookie: ssoCookiePair,
+  },
+}), ssoEnv);
+assert.equal(exchangeRes.status, 200);
+assert.equal(exchangeRes.headers.get('access-control-allow-credentials'), 'true');
+const exchanged = await exchangeRes.json();
+assert.equal(exchanged.user.id, ssoUser.id);
+assert.ok(exchanged.token);
+// Exchanged token is scoped to studio-web: rejected on mantra-web, accepted on studio-web
+assert.equal((await call('/v1/session', { method: 'GET', bearer: exchanged.token, key: 'mantra-key', e: ssoEnv })).status, 401);
+assert.equal((await call('/v1/admin/users', { method: 'GET', bearer: exchanged.token, key: 'studio-key', e: ssoEnv })).status, 200);
+
+// Revoking sessions invalidates the SSO cookie as well as Bearer tokens
+await admin(`/v1/admin/users/${ssoUser.id}`, { method: 'PUT', body: {
+  name: ssoUser.name, email: ssoUser.email, associated_centers: [c1.id], editor_for: [c1.id], revoke_sessions: true,
+} });
+const revokedExchange = await call('/v1/session', { method: 'GET', key: 'mantra-key', headers: { cookie: ssoCookiePair }, e: ssoEnv });
+assert.equal(revokedExchange.status, 401);
+
+// Review SSO cookie cannot mint tokens for a client excluded from REVIEW_LOGIN_CLIENTS
+db.prepare('UPDATE users SET associated_centers = ?, editor_for = ? WHERE id = ?')
+  .run(JSON.stringify([demoCenter.id]), JSON.stringify([demoCenter.id]), reviewer.id);
+const reviewSsoEnv = {
+  ...ssoEnv,
+  APP_REVIEW_EMAIL: reviewer.email,
+  APP_REVIEW_PASSWORD: 'review-test-password-123',
+  REVIEW_LOGIN_CENTER_ID: String(demoCenter.id),
+  REVIEW_LOGIN_CLIENTS: 'commons-web, studio-web',
+};
+const reviewSsoLogin = await call('/v1/review-login', {
+  body: { email: reviewer.email, password: reviewSsoEnv.APP_REVIEW_PASSWORD },
+  key: 'commons-key',
+  e: reviewSsoEnv,
+});
+assert.equal(reviewSsoLogin.status, 200);
+const reviewCookiePair = reviewSsoLogin.headers.getSetCookie().find((c) => c.startsWith('sc_sso_session=')).split(';')[0];
+assert.equal((await call('/v1/session', { method: 'GET', key: 'studio-key', headers: { cookie: reviewCookiePair }, e: reviewSsoEnv })).status, 200);
+assert.equal((await call('/v1/session', { method: 'GET', key: 'mantra-key', headers: { cookie: reviewCookiePair }, e: reviewSsoEnv })).status, 401);
+
+// HTTP localhost omits Domain=.s9veda.org and Secure so local dev works across ports
+const localLogin = await worker.fetch(new Request('http://localhost:8787/v1/register-name', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-api-key': 'commons-key', origin: 'http://localhost:8081' },
+  body: JSON.stringify({ name: 'Local SSO Tester', associated_centers: [c1.id] }),
+}), ssoEnv);
+assert.equal(localLogin.status, 201);
+const localCookie = localLogin.headers.getSetCookie().find((c) => c.startsWith('sc_sso_session='));
+assert.ok(localCookie && !localCookie.includes('Domain=') && !localCookie.includes('Secure'));
+
+// POST /v1/logout expires both SSO cookies on .s9veda.org
+const logoutRes = await worker.fetch(new Request('https://saicommons-api.s9veda.org/v1/logout', {
+  method: 'POST',
+  headers: { 'x-api-key': 'studio-key', origin: 'https://saibhajanstudio.s9veda.org' },
+}), ssoEnv);
+assert.equal(logoutRes.status, 200);
+const clearedCookies = logoutRes.headers.getSetCookie();
+assert.equal(clearedCookies.length, 2);
+for (const cleared of clearedCookies) {
+  assert.ok(cleared.includes('Max-Age=0'));
+  assert.ok(cleared.includes('Domain=.s9veda.org'));
+}
+
+// Native iOS SSO: x-native-sso returns sso_token without Origin, ignored when Origin is present, and exchanges via x-sso-token
+const nativeSsoUser = (await (await admin('/v1/admin/users', { body: {
+  name: 'Native iOS User', email: 'ios-sso@example.org', associated_centers: [c1.id],
+} })).json()).user;
+expire();
+await call('/v1/login', { body: { email: nativeSsoUser.email }, key: 'commons-key', e: ssoEnv });
+const nativeVerifyRes = await call('/v1/verify-otp', {
+  body: { email: nativeSsoUser.email, otp_code: lastCode() },
+  key: 'commons-key',
+  headers: { 'x-native-sso': '1' },
+  e: ssoEnv,
+});
+assert.equal(nativeVerifyRes.status, 200);
+const nativeVerifyBody = await nativeVerifyRes.json();
+assert.ok(nativeVerifyBody.sso_token, 'native verify-otp returns sso_token when x-native-sso=1 without Origin');
+
+// Browser Origin must never receive sso_token in JSON even if x-native-sso=1 header is spoofed
+expire();
+await call('/v1/login', { body: { email: nativeSsoUser.email }, key: 'commons-key', e: ssoEnv });
+const webOriginVerifyRes = await worker.fetch(new Request('https://saicommons-api.s9veda.org/v1/verify-otp', {
+  method: 'POST',
+  headers: {
+    'content-type': 'application/json',
+    'cf-connecting-ip': `10.0.0.${++ip}`,
+    'x-api-key': 'commons-key',
+    'x-native-sso': '1',
+    origin: 'https://saibhajanstudio.s9veda.org',
+  },
+  body: JSON.stringify({ email: nativeSsoUser.email, otp_code: lastCode() }),
+}), ssoEnv);
+assert.equal(webOriginVerifyRes.status, 200);
+assert.equal((await webOriginVerifyRes.json()).sso_token, undefined);
+
+// Second native iOS client exchanges x-sso-token header for its own client-scoped Bearer token
+const nativeExchangeRes = await call('/v1/session', {
+  method: 'GET',
+  key: 'studio-key',
+  headers: { 'x-sso-token': nativeVerifyBody.sso_token },
+  e: ssoEnv,
+});
+assert.equal(nativeExchangeRes.status, 200);
+const nativeExchanged = await nativeExchangeRes.json();
+assert.equal(nativeExchanged.user.id, nativeSsoUser.id);
+assert.ok(nativeExchanged.token);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: nativeExchanged.token, key: 'mantra-key', e: ssoEnv })).status, 401);
+
+// Existing native Bearer session backfills sso_token when x-native-sso=1 is requested without Origin
+const nativeBackfillRes = await call('/v1/session', {
+  method: 'GET',
+  key: 'studio-key',
+  bearer: nativeExchanged.token,
+  headers: { 'x-native-sso': '1' },
+  e: ssoEnv,
+});
+assert.equal(nativeBackfillRes.status, 200);
+assert.ok((await nativeBackfillRes.json()).sso_token);
+
 console.log('smoke ok');

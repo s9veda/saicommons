@@ -133,34 +133,124 @@ export async function identifyClient(request: Request, env: Env): Promise<string
   return client;
 }
 
-export async function issueToken(env: Env, userId: string, client: string, version: number, authentication: 'otp' | 'name' | 'review', verifiedEmail?: string, reviewBinding?: string): Promise<string> {
+export const SSO_COOKIE_NAME = 'sc_sso_session';
+export const SSO_PRESENT_COOKIE_NAME = 'sc_sso_present';
+
+export interface SessionClaims {
+  sub: string;
+  client: string | null;
+  version: number;
+  authentication: 'otp' | 'name' | 'review' | null;
+  verifiedEmail: string | null;
+  reviewBinding: string | null;
+}
+
+async function signSessionJwt(
+  env: Env,
+  typ: 'JWT' | 'SSO',
+  claims: Record<string, unknown>,
+): Promise<string> {
   const iat = Math.floor(Date.now() / 1000);
-  const head = b64url(encoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
-  const body = b64url(encoder.encode(JSON.stringify({ sub: userId, client, ver: version, auth: authentication, verified_email: verifiedEmail, review_binding: reviewBinding, iat, exp: iat + SESSION_TTL_SECONDS })));
+  const head = b64url(encoder.encode(JSON.stringify({ alg: 'HS256', typ })));
+  const body = b64url(encoder.encode(JSON.stringify({ ...claims, iat, exp: iat + SESSION_TTL_SECONDS })));
   const signature = await crypto.subtle.sign('HMAC', await hmacKey(env.SESSION_SECRET!, 'sign'), encoder.encode(`${head}.${body}`));
   return `${head}.${body}.${b64url(new Uint8Array(signature))}`;
 }
-export async function verifyToken(env: Env, token: string): Promise<{ sub: string; client: string; version: number; authentication: 'otp' | 'name' | 'review' | null; verifiedEmail: string | null; reviewBinding: string | null } | null> {
+
+async function verifySessionJwt(env: Env, expectedTyp: 'JWT' | 'SSO', token: string): Promise<SessionClaims | null> {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   try {
     const [head, body, signature] = parts;
     const header = JSON.parse(decoder.decode(unb64url(head))) as { alg?: string; typ?: string };
-    if (header.alg !== 'HS256' || header.typ !== 'JWT') return null;
+    if (header.alg !== 'HS256' || header.typ !== expectedTyp) return null;
     const valid = await crypto.subtle.verify('HMAC', await hmacKey(env.SESSION_SECRET!, 'verify'), unb64url(signature), encoder.encode(`${head}.${body}`));
     if (!valid) return null;
     const claims = JSON.parse(decoder.decode(unb64url(body))) as { sub?: unknown; client?: unknown; ver?: unknown; auth?: unknown; verified_email?: unknown; review_binding?: unknown; exp?: unknown; iat?: unknown };
     const now = Math.floor(Date.now() / 1000);
-    if (typeof claims.sub !== 'string' || typeof claims.client !== 'string' || typeof claims.exp !== 'number' || typeof claims.iat !== 'number') return null;
+    if (typeof claims.sub !== 'string' || typeof claims.exp !== 'number' || typeof claims.iat !== 'number') return null;
+    if (expectedTyp === 'JWT' && typeof claims.client !== 'string') return null;
+    if (expectedTyp === 'SSO' && claims.client !== undefined && typeof claims.client !== 'string') return null;
     if (claims.ver !== undefined && (!Number.isSafeInteger(claims.ver) || Number(claims.ver) < 0)) return null;
     if (claims.auth !== undefined && claims.auth !== 'otp' && claims.auth !== 'name' && claims.auth !== 'review') return null;
     if (claims.verified_email !== undefined && typeof claims.verified_email !== 'string') return null;
     if (claims.auth === 'review' && (typeof claims.review_binding !== 'string' || !/^[a-f0-9]{64}$/.test(claims.review_binding))) return null;
     return claims.exp > now && claims.iat <= now + 60
-      ? { sub: claims.sub, client: claims.client, version: Number(claims.ver ?? 0), authentication: claims.auth ?? null, verifiedEmail: claims.verified_email ?? null, reviewBinding: typeof claims.review_binding === 'string' ? claims.review_binding : null } : null;
+      ? {
+          sub: claims.sub,
+          client: typeof claims.client === 'string' ? claims.client : null,
+          version: Number(claims.ver ?? 0),
+          authentication: claims.auth ?? null,
+          verifiedEmail: claims.verified_email ?? null,
+          reviewBinding: typeof claims.review_binding === 'string' ? claims.review_binding : null,
+        }
+      : null;
   } catch { return null; }
 }
+
+export async function issueToken(env: Env, userId: string, client: string, version: number, authentication: 'otp' | 'name' | 'review', verifiedEmail?: string, reviewBinding?: string): Promise<string> {
+  return signSessionJwt(env, 'JWT', { sub: userId, client, ver: version, auth: authentication, verified_email: verifiedEmail, review_binding: reviewBinding });
+}
+
+export async function verifyToken(env: Env, token: string): Promise<(SessionClaims & { client: string }) | null> {
+  const claims = await verifySessionJwt(env, 'JWT', token);
+  return claims && claims.client ? { ...claims, client: claims.client } : null;
+}
+
+export async function issueSsoToken(env: Env, userId: string, version: number, authentication: 'otp' | 'name' | 'review', verifiedEmail?: string, reviewBinding?: string): Promise<string> {
+  return signSessionJwt(env, 'SSO', { sub: userId, ver: version, auth: authentication, verified_email: verifiedEmail, review_binding: reviewBinding });
+}
+
+export function verifySsoToken(env: Env, token: string): Promise<SessionClaims | null> {
+  return verifySessionJwt(env, 'SSO', token);
+}
+
 export function bearerClaims(request: Request, env: Env): ReturnType<typeof verifyToken> {
   const match = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '');
   return match ? verifyToken(env, match[1]) : Promise.resolve(null);
+}
+
+export function parseCookies(request: Request): Record<string, string> {
+  const header = request.headers.get('cookie');
+  if (!header) return {};
+  const cookies: Record<string, string> = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const name = part.slice(0, idx).trim();
+    const rawValue = part.slice(idx + 1).trim();
+    if (!name) continue;
+    try {
+      cookies[name] = decodeURIComponent(rawValue);
+    } catch {
+      cookies[name] = rawValue;
+    }
+  }
+  return cookies;
+}
+
+export function ssoClaims(request: Request, env: Env): Promise<SessionClaims | null> {
+  const headerToken = request.headers.get('x-sso-token')?.trim();
+  const token = headerToken || parseCookies(request)[SSO_COOKIE_NAME];
+  return token ? verifySsoToken(env, token) : Promise.resolve(null);
+}
+
+function ssoCookieAttributes(request: Request, maxAge: number): string {
+  const url = new URL(request.url);
+  const host = url.hostname.toLowerCase();
+  const domainAttr = host === 's9veda.org' || host.endsWith('.s9veda.org') ? '; Domain=.s9veda.org' : '';
+  const secureAttr = url.protocol === 'https:' ? '; Secure' : '';
+  return `; Path=/; Max-Age=${maxAge}; SameSite=Lax${domainAttr}${secureAttr}`;
+}
+
+export function appendSsoCookies(response: Response, request: Request, ssoToken: string, marker = crypto.randomUUID().slice(0, 12)): void {
+  const attrs = ssoCookieAttributes(request, SESSION_TTL_SECONDS);
+  response.headers.append('set-cookie', `${SSO_COOKIE_NAME}=${encodeURIComponent(ssoToken)}${attrs}; HttpOnly`);
+  response.headers.append('set-cookie', `${SSO_PRESENT_COOKIE_NAME}=${encodeURIComponent(marker)}${attrs}`);
+}
+
+export function clearSsoCookies(response: Response, request: Request): void {
+  const attrs = ssoCookieAttributes(request, 0);
+  response.headers.append('set-cookie', `${SSO_COOKIE_NAME}=${attrs}; HttpOnly`);
+  response.headers.append('set-cookie', `${SSO_PRESENT_COOKIE_NAME}=${attrs}`);
 }

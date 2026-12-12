@@ -8,26 +8,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-test('checked-in native projects use the Expo app identity', () => {
+test('Expo config declares the app identity and shared SSO entitlements/plugin', () => {
   const { expo } = JSON.parse(readFileSync(join(root, 'src', 'app.json'), 'utf8'));
-  const read = (path) => readFileSync(join(root, 'src', path), 'utf8');
-  const android = read('android/app/build.gradle');
-  assert.ok(android.includes(`namespace '${expo.android.package}'`));
-  assert.ok(android.includes(`applicationId '${expo.android.package}'`));
-  for (const file of ['MainActivity.kt', 'MainApplication.kt']) {
-    const path = `android/app/src/main/java/${expo.android.package.replaceAll('.', '/')}/${file}`;
-    assert.ok(read(path).startsWith(`package ${expo.android.package}\n`));
-  }
-  assert.ok(read('android/app/src/main/res/values/strings.xml').includes(`>${expo.name}</string>`));
-
-  const project = read('ios/SaiCommons.xcodeproj/project.pbxproj');
-  assert.equal(project.split(`PRODUCT_BUNDLE_IDENTIFIER = ${expo.ios.bundleIdentifier};`).length - 1, 2);
-  const plist = read('ios/SaiCommons/Info.plist');
-  assert.ok(plist.includes(`<key>CFBundleDisplayName</key>\n\t<string>${expo.name}</string>`));
-  assert.ok(plist.includes(`<string>${expo.ios.bundleIdentifier}</string>`));
-  assert.ok(read('ios/Podfile').includes("target 'SaiCommons' do"));
-  assert.ok(read('ios/SaiCommons.xcworkspace/contents.xcworkspacedata').includes('SaiCommons.xcodeproj'));
-  assert.ok(read('ios/SaiCommons.xcodeproj/xcshareddata/xcschemes/SaiCommons.xcscheme').includes('BlueprintName = "SaiCommons"'));
+  assert.equal(expo.ios.bundleIdentifier, 'org.s9veda.saicommons');
+  assert.equal(expo.android.package, 'org.s9veda.saicommons');
+  assert.ok(expo.ios.entitlements['keychain-access-groups'].includes('$(AppIdentifierPrefix)org.s9veda.shared'));
+  assert.ok(expo.plugins.includes('@saicommons/drawer'));
 });
 
 function runScript(name, args = [], failNpm = false) {
@@ -230,12 +216,11 @@ test('app commands select the vars file and pass only public app settings', () =
   const dir = mkdtempSync(join(tmpdir(), 'saicommons-app-env-'));
   try {
     mkdirSync(join(dir, 'scripts'));
-    mkdirSync(join(dir, 'src', 'web'), { recursive: true });
+    mkdirSync(join(dir, 'src'), { recursive: true });
     mkdirSync(join(dir, 'bin'));
     mkdirSync(join(dir, 'env'));
     copyFileSync(join(root, 'scripts', 'app-env.mjs'), join(dir, 'scripts', 'app-env.mjs'));
     copyFileSync(join(root, 'src', 'package.json'), join(dir, 'src', 'package.json'));
-    copyFileSync(join(root, 'src', 'web', 'package.json'), join(dir, 'src', 'web', 'package.json'));
     writeFileSync(join(dir, '.dev.vars'), 'EXPO_PUBLIC_API_URL=https://legacy.example.test\nEXPO_PUBLIC_API_KEY=legacy-key\n');
     writeFileSync(join(dir, '.prod.vars'), 'EXPO_PUBLIC_API_URL=https://legacy.example.test\nEXPO_PUBLIC_API_KEY=legacy-key\n');
     writeFileSync(join(dir, 'env', '.dev.vars'), 'EXPO_PUBLIC_API_URL=http://localhost:8787\nEXPO_PUBLIC_API_KEY=dev-key\nEXPO_PUBLIC_ENABLE_SELF_REGISTRATION=true\nWORKER_ONLY=server-secret\n');
@@ -264,10 +249,6 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
       ['src', 'ios', ['run:ios', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
       ['src', 'android', ['run:android', '--port', '9999'], 'http://10.0.2.2:8787', 'android-key', 'false'],
       ['src', 'build-web', ['export', '-p', 'web', '--output-dir', 'dist', '--port', '9999'], 'https://api.example.test', 'prod-web-key', ''],
-      ['src/web', 'web', ['start', '--web', '--port', '9999'], 'http://localhost:8787', 'web-key', 'true'],
-      ['src/web', 'ios', ['start', '--ios', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
-      ['src/web', 'android', ['start', '--android', '--port', '9999'], 'http://10.0.2.2:8787', 'android-key', 'false'],
-      ['src/web', 'build-web', ['export', '-p', 'web', '--port', '9999'], 'https://api.example.test', 'prod-web-key', ''],
     ]) {
       const result = spawnSync('npm', ['--prefix', join(dir, project), 'run', script, '--', '--port', '9999'], {
         cwd: tmpdir(), encoding: 'utf8', env,

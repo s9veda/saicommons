@@ -29,7 +29,9 @@ const en = {
   signOut: 'Sign out',
   signedOut: 'Signed out',
   signIn: 'Sign in',
+  signInHint: 'Get a one-time code by email',
   signUp: 'Sign up',
+  signUpHint: 'Register with a center to request access',
   fullName: 'Full name',
   email: 'Email',
   selectCenter: 'Select a center',
@@ -46,6 +48,7 @@ const en = {
   genericError: 'Something went wrong',
   verifyTitle: 'Verify your code',
   review: 'App store review access',
+  reviewHint: 'For app reviewers with supplied credentials',
   reviewPassword: 'Review password',
   reviewSignIn: 'Sign in for review',
   retryCountdown: 'Try again in {time}.',
@@ -134,6 +137,7 @@ const en = {
   registrationDescription: 'Sign up to request approval. You can sign in once your account is approved.',
   welcome: 'Welcome to the Admin app. You are signed in.',
   privacy: 'Privacy policy',
+  alphabetIndex: 'Alphabet index',
 };
 
 export default en;

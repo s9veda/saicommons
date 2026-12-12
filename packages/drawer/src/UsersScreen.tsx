@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Platform, Text, View } from 'react-native';
 import { ApiError, GENDERS, api, type Center, type User } from './api';
+import { AlphabetIndex, compareNames, useAlphabetJump } from './AlphabetIndex';
 import { AddButton, Badge, Button, Check, Chip, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 import { createTranslator, type Translate, type TranslationKey } from './translations';
@@ -8,6 +9,10 @@ import { createTranslator, type Translate, type TranslationKey } from './transla
 const ROLES = ['all', 'admin', 'editor', 'viewer'] as const;
 const ROLE_KEYS = { all: 'allRoles', admin: 'roleAdmin', editor: 'roleEditor', viewer: 'viewer' } as const;
 const GENDER_KEYS: Record<string, TranslationKey> = { Male: 'male', Female: 'female', Boy: 'boy', Girl: 'girl', Other: 'other' };
+
+function getUserName(user: User) {
+  return user.name;
+}
 
 export function UsersScreen({ users, centers, me, reload }: { users: User[]; centers: Center[]; me: User; reload: () => Promise<void> }) {
   const { managementStyles } = useManagementTheme();
@@ -26,11 +31,18 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
   );
   const centersById = useMemo(() => new Map(centers.map((c) => [c.id, c])), [centers]);
 
-  const shown = users.filter((u) =>
-    `${u.name} ${u.email ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())
-    && (!pendingOnly || u.approval_status === 'pending')
-    && (role === 'all' || u.role === role)
-    && (centerFilter === null || u.associated_centers.includes(centerFilter)));
+  const shown = useMemo(() => users
+    .filter((u) =>
+      `${u.name} ${u.email ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())
+      && (!pendingOnly || u.approval_status === 'pending')
+      && (role === 'all' || u.role === role)
+      && (centerFilter === null || u.associated_centers.includes(centerFilter)))
+    .sort((first, second) => compareNames(first.name, second.name)),
+  [users, search, pendingOnly, role, centerFilter]);
+  const { listRef, windowedItems, availableLetters, scrollToLetter, loadEarlier, loadLater, showIndex } = useAlphabetJump(
+    shown,
+    getUserName,
+  );
 
   async function decide(user: User, status: 'approved' | 'rejected') {
     const warning = status === 'rejected' && !isUnapproved(user)
@@ -63,11 +75,18 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
           <AddButton label={t('addUser')} onPress={() => setEditing('new')} />
         </View>
       )}
+      <View style={{ flex: 1, minHeight: 0 }}>
       <FlatList
-        data={shown}
+        ref={listRef}
+        data={windowedItems}
+        onStartReached={loadEarlier}
+        onStartReachedThreshold={0.5}
+        onEndReached={loadLater}
+        onEndReachedThreshold={2}
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         keyExtractor={(user) => user.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingTop: 10, paddingBottom: 28 }}
+        contentContainerStyle={{ paddingTop: 10, paddingBottom: 28, paddingRight: showIndex ? 26 : 0 }}
         ListHeaderComponent={(
           <View style={managementStyles.content}>
             <ManagementSearch label={t('searchUsers')} value={search} onChangeText={setSearch} />
@@ -77,7 +96,7 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
               <Chip label={t('allCenters')} selected={centerFilter === null} onPress={() => setCenterFilter(null)} />
-              {centers.map((c) => <Chip key={c.id} label={c.name} selected={centerFilter === c.id} onPress={() => setCenterFilter(centerFilter === c.id ? null : c.id)} />)}
+              {centers.map((c) => <Chip key={c.id} label={c.name} color={c.badge_text_color} selected={centerFilter === c.id} onPress={() => setCenterFilter(centerFilter === c.id ? null : c.id)} />)}
             </View>
             <ErrorText message={error} />
           </View>
@@ -102,6 +121,8 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
         )}
         ListEmptyComponent={<Text style={managementStyles.empty}>{t('noUsersFound')}</Text>}
       />
+      {showIndex ? <AlphabetIndex available={availableLetters} onSelect={scrollToLetter} /> : null}
+      </View>
       {editing && (
         <UserForm
           user={editing === 'new' ? null : editing}

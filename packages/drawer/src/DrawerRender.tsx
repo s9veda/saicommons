@@ -62,8 +62,40 @@ export function renderDefaultAccessSection(styles: any, colors: any, user: User,
   );
 }
 
-export function renderCenterAccessSection(styles: any, colors: any, user: User, centerNames: Map<number, string>, loading: boolean, error: string, retry: () => void, t: Translate = english) {
+export function renderCenterAccessSection(styles: any, colors: any, user: User, centerNames: Map<number, string>, loading: boolean, error: string, retry: () => void, t: Translate = english, centerColors?: ReadonlyMap<number, string>) {
   const names = (ids: number[]) => ids.length ? ids.map((id) => centerNames.get(id) ?? t('centerNumber', { id })).join(', ') : t('none');
+  const renderCenterPills = (ids: number[]) => {
+    if (ids.length === 0) return <Text style={styles.accessValue}>{t('none')}</Text>;
+    if (!centerColors || centerColors.size === 0) return <Text style={styles.accessValue}>{names(ids)}</Text>;
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+        {ids.map((id) => {
+          const label = centerNames.get(id) ?? t('centerNumber', { id });
+          const color = centerColors.get(id);
+          if (!color) return <Text key={id} style={styles.accessValue}>{label}</Text>;
+          return (
+            <Text
+              key={id}
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+                borderRadius: 999,
+                borderWidth: 1,
+                color,
+                borderColor: color,
+                backgroundColor: `${color}20`,
+                overflow: 'hidden',
+              }}
+            >
+              {label}
+            </Text>
+          );
+        })}
+      </View>
+    );
+  };
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
@@ -79,9 +111,9 @@ export function renderCenterAccessSection(styles: any, colors: any, user: User, 
             </View>
           ) : null}
           <Text style={styles.label}>{t('editorFor')}</Text>
-          <Text style={styles.accessValue}>{user.is_admin ? t('allCenters') : names(user.editor_for)}</Text>
+          {user.is_admin ? <Text style={styles.accessValue}>{t('allCenters')}</Text> : renderCenterPills(user.editor_for)}
           <Text style={[styles.label, { marginTop: 12 }]}>{t('associatedCenters')}</Text>
-          <Text style={styles.accessValue}>{user.is_admin ? t('allCenters') : names(user.associated_centers)}</Text>
+          {user.is_admin ? <Text style={styles.accessValue}>{t('allCenters')}</Text> : renderCenterPills(user.associated_centers)}
         </>
       )}
     </View>

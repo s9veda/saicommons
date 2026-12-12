@@ -19,7 +19,11 @@ if (!config || typeof config.EXPO_PUBLIC_API_URL !== 'string' || !config.EXPO_PU
   console.error(`${name} contains invalid app configuration.`);
   process.exit(1);
 }
-for (const key of ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_API_KEY', 'EXPO_PUBLIC_ENABLE_SELF_REGISTRATION']) {
+const keys = ['EXPO_PUBLIC_API_URL', 'EXPO_PUBLIC_API_KEY', 'EXPO_PUBLIC_ENABLE_SELF_REGISTRATION'];
+if (typeof config.EXPO_PUBLIC_ANDROID_SSO_SHA256 === 'string' && config.EXPO_PUBLIC_ANDROID_SSO_SHA256) {
+  keys.push('EXPO_PUBLIC_ANDROID_SSO_SHA256');
+}
+for (const key of keys) {
   const result = spawnSync('set-env', [key, config[key]], { stdio: 'inherit' });
   if (result.error || result.signal || result.status !== 0) {
     console.error(`Failed to configure ${key}: ${result.error?.message || result.signal || `exit ${result.status}`}.`);
