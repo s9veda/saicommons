@@ -49,6 +49,7 @@ function createDrawer(management = null) {
     renderDefaultAccessSection: () => null, renderCenterAccessSection: () => null,
     renderSignOutButton: () => null, renderErrorText: () => null,
     renderManagementButton: (_styles, _colors, section) => element('management', { section }),
+    renderSendFeedbackSection: () => null,
   };
   const { ProfileDrawer } = load('./ProfileDrawer.tsx', {
     react, 'react/jsx-runtime': { jsx: element, jsxs: element },
@@ -62,6 +63,7 @@ function createDrawer(management = null) {
     './api': { api: {}, ApiError: Error },
     './ManagementView': { ManagementView: 'ManagementView' },
     './DrawerRender': render,
+    './types': { SectionOrder: { SIGN_IN: 1, SIGN_UP: 2, REVIEW_ACCESS: 3, MANAGE_CENTERS: 4, MANAGE_USERS: 5, SEND_FEEDBACK: 6, MANAGE_FEEDBACK: 7, EXTERNAL_START: 11 } },
   });
   return (isAdmin, enableManagement, props = {}) => {
     stateIndex = 0;
@@ -78,7 +80,7 @@ test('management actions are opt-in and limited to administrators', () => {
   const actions = (isAdmin, enableManagement) => drawer(isAdmin, enableManagement)
     .filter((item) => item?.type === 'management').map((item) => item.props.section);
 
-  assert.deepEqual(actions(true, true), ['centers', 'users']);
+  assert.deepEqual(actions(true, true), ['centers', 'users', 'feedback']);
   assert.deepEqual(actions(false, true), []);
   assert.deepEqual(actions(true, false), []);
 });
@@ -95,12 +97,14 @@ test('management sections are independently permission-gated', () => {
   const { canManageManagementSection } = load('./ManagementView.tsx', {
     react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': {}, 'lucide-react-native': { ArrowLeft: 'ArrowLeft' },
-    './api': {}, './types': {}, './CentersScreen': {}, './UsersScreen': {},
+    './api': {}, './types': {}, './CentersScreen': {}, './FeedbackScreen': {}, './UsersScreen': {},
     './Context': { useDrawerTheme: () => ({}) },
   });
   const editor = { ...user, is_admin: false, editor_for: [1] };
   assert.equal(canManageManagementSection('users', editor), true);
   assert.equal(canManageManagementSection('centers', editor), false);
+  assert.equal(canManageManagementSection('feedback', editor), false);
+  assert.equal(canManageManagementSection('feedback', { ...editor, is_admin: true }), true);
   assert.equal(canManageManagementSection('users', { ...editor, editor_for: [] }), false);
 });
 
@@ -108,6 +112,7 @@ test('editors can only edit non-admin users with nonempty centers entirely in th
   const { canEditUser, validateUserInput } = load('./UsersScreen.tsx', {
     react: { useMemo: (callback) => callback(), useState: () => [null, () => {}] },
     'react/jsx-runtime': { jsx: element, jsxs: element },
+    'lucide-react-native': { MailX: 'MailX' },
     'react-native': {},
     './api': { ApiError: Error, GENDERS: [], api: {} },
     './AlphabetIndex': {},
@@ -150,11 +155,12 @@ function usersScreen(platform, accountOrList, centers, confirmAction, search = '
       return [current === 1 ? search : current === 4 ? pendingOnly : initial, () => {}];
     } },
     'react/jsx-runtime': { jsx: element, jsxs: element },
+    'lucide-react-native': { MailX: 'MailX' },
     'react-native': { FlatList: 'FlatList', Platform: { OS: platform }, Text: 'Text', View: 'View' },
     './api': { ApiError: Error, GENDERS: [], api: options.api ?? {} },
     './AlphabetIndex': { AlphabetIndex: 'AlphabetIndex', compareNames, useAlphabetJump },
     './managementUi': {
-      useManagementTheme: () => ({ managementStyles: {} }),
+      useManagementTheme: () => ({ colors: { danger: '#A64237' }, managementStyles: {} }),
       AddButton: 'AddButton', Badge: 'Badge', Button: 'Button', Chip: 'Chip', ErrorText: 'ErrorText',
       ManagementHeader: 'ManagementHeader', ManagementSearch: 'ManagementSearch',
       RowActions: 'RowActions', confirmAction,
@@ -280,7 +286,7 @@ test('approval row actions use accessible icon buttons matching edit and delete'
     'react-native': { Pressable: 'Pressable', Text: 'Text', View: 'View' },
     './Context': { useDrawerTheme: () => ({ primary: 'green', danger: 'red' }) },
     './ui': { createStyles: () => ({ rowActions: {}, rowAction: { width: 40 }, rowActionText: {} }) },
-    './Button': {}, './AddButton': {}, './Field': {}, './ErrorText': {}, './ManagementHeader': {}, './ManagementSearch': {},
+    './Button': {}, './AddButton': {}, './Field': {}, './ErrorText': {}, './ManagementHeader': {}, './ManagementSearch': {}, './MultiSelectDropdown': {},
   });
   const onApprove = () => {}, onReject = () => {}, onEdit = () => {}, onDelete = () => {};
   const tree = walk(RowActions({ name: 'Test', onApprove, onReject, onEdit, onDelete }));
@@ -343,7 +349,10 @@ test('missing email displays a fallback and does not match a search for null', (
   const listFor = (search) => walk(usersScreen('web', account, [], async () => false, search))
     .find((item) => item?.type === 'FlatList');
   const row = listFor('').props.renderItem({ item: account });
-  assert.ok(walk(row).includes('No email'));
+  const rowNodes = walk(row);
+  assert.ok(rowNodes.includes('No email'));
+  assert.ok(rowNodes.some((item) => item?.type === 'MailX' && item.props?.color === '#A64237'));
+  assert.ok(rowNodes.some((item) => item?.type === 'Text' && item.props?.children === 'No email' && item.props?.style?.color === '#A64237'));
   assert.equal(listFor('null').props.data.length, 0);
   assert.equal(listFor('test').props.data.length, 1);
   const namedNull = walk(usersScreen('web', { ...account, name: 'Nulla' }, [], async () => false, 'null'))
@@ -358,7 +367,7 @@ test('drawer passes the host description to its sign-in form', () => {
 });
 
 test('profile and management content respect native safe-area insets', () => {
-  for (const section of [null, 'centers', 'users']) {
+  for (const section of [null, 'centers', 'users', 'feedback']) {
     const tree = createDrawer(section)(true, true);
     const safeArea = tree.find((item) => item?.type === 'ContextSafeAreaView');
     assert.ok(safeArea);
@@ -374,6 +383,7 @@ test('center access displays names, missing IDs, and admin access', () => {
     react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': native,
     'lucide-react-native': { Building2: 'Building2' },
+    './types': {},
   });
   const text = (account) => walk(renderCenterAccessSection({}, {}, account, new Map([[1, 'Known Center']]), false, '', () => {}))
     .filter((item) => typeof item === 'string');
@@ -404,4 +414,182 @@ test('manage users sorts alphabetically and displays an a-z index scroller when 
   assert.equal(largeFlatList.props.data.at(-1).name, 'Z User');
   assert.equal(walk(largeTree).some((item) => item?.type === 'AlphabetIndex'), true);
   assert.equal(largeFlatList.props.contentContainerStyle.paddingRight, 26);
+});
+
+test('send feedback section matches sign in and sign up collapsible styling and form layout', () => {
+  const native = {
+    ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable', Text: 'Text',
+    TextInput: 'TextInput', View: 'View', StyleSheet: { create: (styles) => styles },
+  };
+  const colors = {
+    surface: '#fff', border: '#ccc', muted: '#666', text: '#111',
+    primary: '#2f6f4e', primaryLight: '#e6f0ea', white: '#fff', danger: '#a64237',
+  };
+  const stateValues = [];
+  const react = {
+    useState: (initial) => {
+      const idx = stateValues.length;
+      const val = typeof initial === 'function' ? initial() : initial;
+      stateValues.push(val);
+      return [stateValues[idx], () => {}];
+    },
+  };
+  const { renderSendFeedbackSection, FeedbackForm, getFeedbackStyles } = load('./DrawerRender.tsx', {
+    react, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    'react-native': native,
+    'lucide-react-native': { ChevronDown: 'ChevronDown', MessageSquare: 'MessageSquare' },
+    './types': {},
+  });
+  const t = languageMocks['./translations'].createTranslator('en');
+  let toggles = 0;
+  const onToggle = () => { toggles++; };
+  const onSubmit = async () => {};
+
+  const collapsed = renderSendFeedbackSection({ sectionTitle: { fontSize: 13 } }, colors, t, onToggle, false, onSubmit, false);
+  assert.equal(collapsed.props.style.paddingHorizontal, 16);
+  assert.equal(collapsed.props.style.borderRadius, 8);
+  assert.equal(collapsed.props.style.borderWidth, 1);
+  assert.equal(collapsed.props.style.marginTop, 12);
+  const collapsedNodes = walk(collapsed);
+  const collapsedHeader = collapsedNodes.find((item) => item?.type === 'Pressable' && item.props.accessibilityLabel === 'Send feedback');
+  assert.equal(collapsedHeader.props.accessibilityState.expanded, false);
+  assert.ok(collapsedNodes.includes('Send feedback'));
+  assert.ok(collapsedNodes.includes('Share your thoughts or report an issue'));
+  assert.equal(collapsedNodes.find((item) => item?.type === 'ChevronDown').props.style.transform[0].rotate, '0deg');
+  assert.ok(collapsedNodes.some((item) => item?.type === 'MessageSquare' && item.props.color === colors.primary && item.props.size === 17));
+  assert.equal(collapsedNodes.some((item) => item?.type === FeedbackForm), false);
+  collapsedHeader.props.onPress();
+  assert.equal(toggles, 1);
+
+  const expanded = renderSendFeedbackSection({ sectionTitle: { fontSize: 13 } }, colors, t, onToggle, true, onSubmit, false);
+  const expandedNodes = walk(expanded);
+  const expandedHeader = expandedNodes.find((item) => item?.type === 'Pressable' && item.props.accessibilityLabel === 'Send feedback');
+  assert.equal(expandedHeader.props.accessibilityState.expanded, true);
+  assert.equal(expandedNodes.includes('Share your thoughts or report an issue'), false);
+  assert.equal(expandedNodes.find((item) => item?.type === 'ChevronDown').props.style.transform[0].rotate, '180deg');
+  assert.ok(expandedNodes.some((item) => item?.type === 'MessageSquare' && item.props.color === colors.primary && item.props.size === 17));
+  const body = expandedNodes.find((item) => item?.type === 'View' && item.props.style?.paddingBottom === 16);
+  assert.ok(body);
+  assert.equal(body.props.style.paddingHorizontal, undefined);
+  assert.equal(body.props.children?.type, FeedbackForm);
+  expandedHeader.props.onPress();
+  assert.equal(toggles, 2);
+
+  stateValues.length = 0;
+  const formNodes = walk(FeedbackForm({ styles: getFeedbackStyles(colors), colors, t, onSubmit }));
+  const strings = formNodes.filter((item) => typeof item === 'string');
+  assert.equal(strings.includes('Send feedback') && strings.filter((s) => s === 'Send feedback').length, 1);
+  assert.equal(strings.includes('Cancel'), false);
+  assert.ok(strings.includes('Category'));
+  assert.ok(strings.includes('Feedback'));
+  assert.ok(strings.includes('Email (optional)'));
+  assert.ok(strings.some((s) => /^Captcha: What is [1-9] \+ [1-9]\?$/.test(s)));
+  assert.ok(formNodes.some((item) => item?.type === 'Pressable' && item.props.accessibilityLabel === 'Category: Other' && item.props.accessibilityState.expanded === false));
+  const inputs = formNodes.filter((item) => item?.type === 'TextInput');
+  assert.equal(inputs.length, 3);
+  assert.equal(inputs[0].props.accessibilityLabel, 'Feedback');
+  assert.equal(inputs[1].props.accessibilityLabel, 'Email (optional)');
+  assert.equal(inputs[2].props.keyboardType, 'number-pad');
+  const submitBtn = formNodes.find((item) => item?.type === 'Pressable' && item.props.accessibilityState?.disabled === false && walk(item).includes('Send feedback'));
+  assert.ok(submitBtn);
+  const btnStyles = submitBtn.props.style({ pressed: false });
+  assert.equal(btnStyles[0].borderRadius, 12);
+  assert.equal(btnStyles[0].minHeight, 44);
+  assert.equal(btnStyles[0].backgroundColor, colors.primary);
+});
+
+test('feedback screen filters entries and confirms before deleting', async () => {
+  const sampleFeedback = [
+    {
+      id: 'fb-1',
+      category: 'bug',
+      feedback: 'Audio stops when backgrounded',
+      email: 'alice@example.org',
+      ip_address: null,
+      user_agent: null,
+      url: 'https://app.example.org/player',
+      status: 'new',
+      admin_notes: 'Reproduced on iOS',
+      updated_by: null,
+      created_at: '2026-12-01T12:00:00.000Z',
+      updated_at: '2026-12-01T12:00:00.000Z',
+    },
+    {
+      id: 'fb-2',
+      category: 'feature',
+      feedback: 'Add dark mode toggle',
+      email: '',
+      ip_address: null,
+      user_agent: null,
+      url: null,
+      status: 'resolved',
+      admin_notes: null,
+      updated_by: 'admin@example.org',
+      created_at: '2026-12-02T12:00:00.000Z',
+      updated_at: '2026-12-03T12:00:00.000Z',
+    },
+  ];
+  const confirmations = [];
+  const deleted = [];
+  let confirmed = false;
+  let reloads = 0;
+
+  function renderFeedbackScreen({ search = '', status = 'all', category = 'all' } = {}) {
+    let stateIndex = 0;
+    const { FeedbackScreen } = load('./FeedbackScreen.tsx', {
+      react: {
+        useMemo: (cb) => cb(),
+        useState: (initial) => {
+          const i = stateIndex++;
+          const value = i === 1 ? search : i === 2 ? status : i === 3 ? category : initial;
+          return [value, () => {}];
+        },
+      },
+      'react/jsx-runtime': { jsx: element, jsxs: element },
+      'react-native': { FlatList: 'FlatList', Platform: { OS: 'web' }, Text: 'Text', TextInput: 'TextInput', View: 'View' },
+      './api': {
+        ApiError: Error,
+        api: {
+          deleteFeedback: async (id) => { deleted.push(id); },
+          updateFeedback: async () => ({ ok: true }),
+        },
+      },
+      './ui': { createStyles: () => ({ input: {}, formInput: {} }) },
+      './managementUi': {
+        useManagementTheme: () => ({ colors: { primary: '#2f6f4e', text: '#111', muted: '#666', border: '#ccc', surface: '#fff' }, managementStyles: {} }),
+        Badge: 'Badge', Button: 'Button', Chip: 'Chip', ErrorText: 'ErrorText', FormModal: 'FormModal',
+        ManagementHeader: 'ManagementHeader', ManagementSearch: 'ManagementSearch', RowActions: 'RowActions',
+        confirmAction: async (msg) => { confirmations.push(msg); return confirmed; },
+      },
+    });
+    return FeedbackScreen({ feedback: sampleFeedback, reload: async () => { reloads++; } });
+  }
+
+  const allTree = renderFeedbackScreen();
+  const allList = walk(allTree).find((item) => item?.type === 'FlatList');
+  assert.equal(allList.props.data.length, 2);
+  const firstRowNodes = walk(allList.props.renderItem({ item: sampleFeedback[0] }));
+  assert.ok(firstRowNodes.includes('Audio stops when backgrounded'));
+  assert.ok(firstRowNodes.some((n) => n?.type === 'Badge' && n.props.label === 'New'));
+  assert.ok(firstRowNodes.some((n) => n?.type === 'Badge' && n.props.label === 'Bug report'));
+  assert.ok(firstRowNodes.includes('Note: Reproduced on iOS'));
+  const secondRowNodes = walk(allList.props.renderItem({ item: sampleFeedback[1] }));
+  assert.ok(secondRowNodes.some((n) => typeof n === 'string' && n.includes('No email')));
+
+  assert.equal(walk(renderFeedbackScreen({ search: 'dark mode' })).find((item) => item?.type === 'FlatList').props.data.length, 1);
+  assert.equal(walk(renderFeedbackScreen({ status: 'new' })).find((item) => item?.type === 'FlatList').props.data.length, 1);
+  assert.equal(walk(renderFeedbackScreen({ category: 'feature' })).find((item) => item?.type === 'FlatList').props.data.length, 1);
+  assert.equal(walk(renderFeedbackScreen({ status: 'resolved', category: 'bug' })).find((item) => item?.type === 'FlatList').props.data.length, 0);
+
+  const actions = firstRowNodes.find((item) => item?.type === 'RowActions');
+  actions.props.onDelete();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(confirmations[0], 'Delete this feedback submission?');
+  assert.equal(deleted.length, 0);
+
+  confirmed = true;
+  actions.props.onDelete();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(deleted, ['fb-1']);
+  assert.equal(reloads, 1);
 });

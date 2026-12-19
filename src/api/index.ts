@@ -7,6 +7,7 @@ import {
 import { USER_SELECT, assertCentersExist, parseProfile, publicUser, type Profile, type UserRow } from './users';
 import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminSetApproval, adminUpdate } from './admin';
 import { createCenter, deleteCenter, getCenter, listCenters, updateCenter } from './centers';
+import { deleteFeedback, listFeedback, submitFeedback, updateFeedback } from './feedback';
 import { nameKey } from './name-key.mjs';
 
 const GENERIC_OTP = { ok: true, message: 'If the request is valid, a code has been sent to the email address.' };
@@ -439,6 +440,11 @@ const ROUTES: Route[] = [
   { method: 'DELETE', pattern: /^\/v1\/admin\/users\/([^/]+)$/, auth: 'user-management', handler: adminDeleteById },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/import$/, auth: 'admin', handler: adminImport },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/delete$/, auth: 'admin', handler: adminDelete },
+  { method: 'POST', pattern: /^\/v1\/feedback$/, auth: 'client', handler: submitFeedback },
+  { method: 'GET', pattern: /^\/v1\/feedback$/, auth: 'admin', handler: listFeedback },
+  { method: 'PATCH', pattern: /^\/v1\/feedback\/([^/]+)$/, auth: 'admin', handler: updateFeedback },
+  { method: 'PUT', pattern: /^\/v1\/feedback\/([^/]+)$/, auth: 'admin', handler: updateFeedback },
+  { method: 'DELETE', pattern: /^\/v1\/feedback\/([^/]+)$/, auth: 'admin', handler: deleteFeedback },
 ];
 
 /**
@@ -516,7 +522,7 @@ export default {
         status: 204,
         headers: {
           ...cors,
-          'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+          'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
           'access-control-allow-headers': 'content-type, x-api-key, x-admin-key, authorization',
           'access-control-max-age': '600',
         },

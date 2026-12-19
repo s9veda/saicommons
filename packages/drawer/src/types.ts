@@ -18,6 +18,85 @@ export type User = BaseUser & Record<string, unknown>;
 /** Theme type - re-exported from theme */
 export type DrawerTheme = import('./theme').DrawerTheme;
 
+/** Section order constants for predictable sequencing */
+export const SectionOrder = {
+  SIGN_IN: 1,
+  SIGN_UP: 2,
+  REVIEW_ACCESS: 3,
+  MANAGE_CENTERS: 4,
+  MANAGE_USERS: 5,
+  SEND_FEEDBACK: 6,
+  MANAGE_FEEDBACK: 7,
+  /** External apps (saimantrajapam, saibhajanstudio) start from 11 */
+  EXTERNAL_START: 11,
+} as const;
+
+/** Base section interface for custom drawer sections */
+export interface DrawerSection {
+  /** Unique identifier for the section */
+  id: string;
+  /** Numeric order for predictable sequencing (1-10 reserved for core, 11+ for external apps) */
+  order: number;
+  /** Whether this section should be rendered */
+  enabled?: boolean;
+  /** Render function for the section */
+  render: (context: DrawerSectionContext) => React.ReactNode;
+}
+
+/** Context passed to section render functions */
+export interface DrawerSectionContext {
+  /** Current user (null if signed out) */
+  user: User | null;
+  /** Theme colors */
+  colors: ReturnType<typeof import('./ui').createColors>;
+  /** Drawer styles */
+  styles: any;
+  /** Translation function */
+  t: import('./translations').Translate;
+  /** Callback to close drawer */
+  onClose: () => void;
+  /** Callback to sign out */
+  onSignOut: () => Promise<void>;
+  /** Whether an action is in progress */
+  busy: boolean;
+  /** Error message to display */
+  error: string;
+  /** Callback to set error */
+  setError: (error: string) => void;
+  /** Callback to set busy state */
+  setBusy: (busy: boolean) => void;
+  /** Enable management features */
+  enableManagement: boolean;
+  /** Auth configuration */
+  authConfig?: AuthConfig;
+  /** Enable registration */
+  enableRegistration: boolean;
+  /** Custom translate function for auth */
+  translateAuth?: (key: string) => string;
+  /** Language settings */
+  language?: import('./LanguageSelector').LanguageSettings;
+  /** Signed out description */
+  signedOutDescription?: string;
+  /** Custom header content */
+  headerContent?: React.ReactNode;
+  /** Custom signed in content */
+  signedInContent?: React.ReactNode;
+  /** Custom signed out content */
+  signedOutContent?: React.ReactNode;
+  /** Signed out footer */
+  signedOutFooter?: React.ReactNode;
+  /** Callback after sign in */
+  onSignedIn: (user: User, token: string) => void | Promise<void>;
+  /** Callback when management changes */
+  onManagementChanged?: () => void | Promise<void>;
+  /** Whether user can manage centers */
+  canManageCenters: boolean;
+  /** Whether user can manage users */
+  canManageUsers: boolean;
+  /** Whether user can manage feedback */
+  canManageFeedback: boolean;
+}
+
 /** Configuration for authentication */
 export interface AuthConfig {
   /** Check if user has required permissions after login */
@@ -78,6 +157,10 @@ export interface ProfileDrawerProps {
   signedOutFooter?: React.ReactNode;
   /** Show the shared language selector using the host application's preference. */
   language?: import('./LanguageSelector').LanguageSettings;
+  /** Custom sections to add to the drawer (order >= 11 for external apps) */
+  sections?: DrawerSection[];
+  /** Optional URL or screen identifier recorded with submitted feedback (defaults to window.location.href on web or app://<client> on native). */
+  feedbackUrl?: string;
 }
 
 /** Props for LoginScreen component */

@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import { MailX } from 'lucide-react-native';
 import { FlatList, Platform, Text, View } from 'react-native';
 import { ApiError, GENDERS, api, type Center, type User } from './api';
 import { AlphabetIndex, compareNames, useAlphabetJump } from './AlphabetIndex';
-import { AddButton, Badge, Button, Check, Chip, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, RowActions, confirmAction, useManagementTheme } from './managementUi';
+import { AddButton, Badge, Button, Check, Chip, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, MultiSelectOption, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 import { createTranslator, type Translate, type TranslationKey } from './translations';
 
@@ -15,7 +16,8 @@ function getUserName(user: User) {
 }
 
 export function UsersScreen({ users, centers, me, reload }: { users: User[]; centers: Center[]; me: User; reload: () => Promise<void> }) {
-  const { managementStyles } = useManagementTheme();
+  const { colors, managementStyles } = useManagementTheme();
+  const dangerColor = colors?.danger ?? '#A64237';
   const t = useDrawerTranslation();
   const [editing, setEditing] = useState<User | 'new' | null>(null);
   const [search, setSearch] = useState('');
@@ -101,24 +103,38 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
             <ErrorText message={error} />
           </View>
         )}
-        renderItem={({ item: user }) => (
-        <View style={managementStyles.content}><View style={managementStyles.row}>
-          <View style={managementStyles.rowCopy}>
-            <Text numberOfLines={1} style={managementStyles.rowName}>{user.name}{user.id === me.id ? ` (${t('you')})` : ''}</Text>
-            <Text numberOfLines={1} style={managementStyles.rowMeta}>{user.email || t('noEmail')} · {user.role && ROLE_KEYS[user.role] ? t(ROLE_KEYS[user.role]) : user.role}{user.approval_status === 'pending' ? ` · ${t('awaitingApprovalShort')}` : user.approval_status === 'rejected' ? ` · ${t('rejected')}` : ''}</Text>
-            {user.associated_centers.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-              {user.associated_centers.map((id) => {
-                const c = centersById.get(id);
-                return c ? <Badge key={id} label={user.editor_for.includes(id) ? `${c.name} ✎` : c.name} color={c.badge_text_color} /> : null;
-              })}
-            </View>}
+        renderItem={({ item: user }) => {
+          const email = user.email?.trim();
+          const roleText = `${user.role && ROLE_KEYS[user.role] ? t(ROLE_KEYS[user.role]) : user.role}${user.approval_status === 'pending' ? ` · ${t('awaitingApprovalShort')}` : user.approval_status === 'rejected' ? ` · ${t('rejected')}` : ''}`;
+          return (
+          <View style={managementStyles.content}><View style={managementStyles.row}>
+            <View style={managementStyles.rowCopy}>
+              <Text numberOfLines={1} style={managementStyles.rowName}>{user.name}{user.id === me.id ? ` (${t('you')})` : ''}</Text>
+              {email ? (
+                <Text numberOfLines={1} style={managementStyles.rowMeta}>{email} · {roleText}</Text>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <MailX color={dangerColor} size={11} strokeWidth={2} />
+                    <Text numberOfLines={1} style={{ color: dangerColor, fontSize: 10, fontWeight: '600' }}>{t('noEmail')}</Text>
+                  </View>
+                  <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
+                </View>
+              )}
+              {user.associated_centers.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                {user.associated_centers.map((id) => {
+                  const c = centersById.get(id);
+                  return c ? <Badge key={id} label={user.editor_for.includes(id) ? `${c.name} ✎` : c.name} color={c.badge_text_color} /> : null;
+                })}
+              </View>}
+            </View>
+            {canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
+              onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}
+              onReject={!user.is_admin && user.id !== me.id && user.approval_status !== 'rejected' ? () => void decide(user, 'rejected') : undefined} />}
           </View>
-          {canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
-            onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}
-            onReject={!user.is_admin && user.id !== me.id && user.approval_status !== 'rejected' ? () => void decide(user, 'rejected') : undefined} />}
-        </View>
-        </View>
-        )}
+          </View>
+          );
+        }}
         ListEmptyComponent={<Text style={managementStyles.empty}>{t('noUsersFound')}</Text>}
       />
       {showIndex ? <AlphabetIndex available={availableLetters} onSelect={scrollToLetter} /> : null}
@@ -192,6 +208,16 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const emailChanged = !!user && email.trim() !== (user.email ?? '');
 
+  // Convert centers to MultiSelectOption format
+  const centerOptions = useMemo((): MultiSelectOption<number>[] =>
+    centers.map((c) => ({
+      id: c.id,
+      label: c.name,
+      color: c.badge_text_color,
+    })),
+    [centers]
+  );
+
   function setMembership(id: number, on: boolean) {
     const m = new Set(member);
     const e = new Set(editor);
@@ -247,14 +273,26 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
         setIsAdmin(on);
         if (on) setEditor(new Set());
       }} />}
-      <Text style={managementStyles.formLabel}>{t('centers')}</Text>
-      {centers.map((c) => (
-        <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-          <View style={{ minWidth: 140 }}><Badge label={c.name} color={c.badge_text_color} /></View>
-          <Check label={t('member')} value={member.has(c.id)} onChange={(on) => setMembership(c.id, on)} />
-          <Check label={t('editor')} value={editor.has(c.id)} onChange={(on) => setEditing(c.id, on)} />
-        </View>
-      ))}
+      <Text style={managementStyles.formLabel}>{t('associatedCenters')}</Text>
+      <MultiSelectDropdown
+        options={centerOptions}
+        selected={member}
+        onChange={setMember}
+        disabled={busy}
+        title={t('associatedCenters')}
+        placeholder={t('noCentersSelected')}
+        hint={t('centersHint')}
+      />
+      <Text style={managementStyles.formLabel}>{t('editorForCenters')}</Text>
+      <MultiSelectDropdown
+        options={centerOptions}
+        selected={editor}
+        onChange={setEditor}
+        disabled={busy}
+        title={t('editorForCenters')}
+        placeholder={t('noCentersSelected')}
+        hint={t('centersHint')}
+      />
       {centers.length === 0 && <Text style={{ color: colors.muted }}>{t('noCentersYet')}</Text>}
       <ErrorText message={error} />
       <View style={{ gap: 8, marginTop: 12 }}>

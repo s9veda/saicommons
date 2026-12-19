@@ -10,8 +10,11 @@ export type {
   AuthConfig, 
   ProfileButtonProps, 
   ProfileDrawerProps, 
-  LoginScreenProps 
+  LoginScreenProps,
+  DrawerSection,
+  DrawerSectionContext
 } from './types';
+export { SectionOrder } from './types';
 
 // API
 export { 
@@ -39,6 +42,9 @@ export {
   ApiError,
   type Center,
   type UserInput,
+  type FeedbackCategory,
+  type FeedbackStatus,
+  type FeedbackItem,
   type LoginResult,
   type LoginRequestResult,
   type RequestConfig
@@ -67,12 +73,18 @@ export { ManagementHeader } from './ManagementHeader';
 export { ManagementSearch } from './ManagementSearch';
 export { ErrorText } from './ErrorText';
 export { ConfirmDialog } from './ConfirmDialog';
+export {
+  MultiSelectDropdown,
+  type MultiSelectDropdownProps,
+  type MultiSelectOption
+} from './MultiSelectDropdown';
 
 // Main Drawer Components
 export { ProfileButton } from './ProfileButton';
 export { ProfileDrawer } from './ProfileDrawer';
 export { LoginScreen } from './LoginScreen';
 export { CentersScreen } from './CentersScreen';
+export { FeedbackScreen } from './FeedbackScreen';
 export { UsersScreen } from './UsersScreen';
 
 // Utility

@@ -219,6 +219,38 @@ Override default drawer sections:
 />
 ```
 
+### MultiSelectDropdown
+
+A generic, reusable multi-select modal dropdown for iOS, Android, and web:
+
+```tsx
+import { useState } from 'react';
+import { MultiSelectDropdown } from '@saicommons/drawer';
+
+function Example() {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  return (
+    <MultiSelectDropdown
+      title="Select categories"
+      hint="Choose one or more categories"
+      placeholder="None selected"
+      multipleText="{count} selected"
+      options={[
+        { id: 'bhajan', label: 'Bhajan', color: '#1e40af' },
+        { id: 'mantra', label: 'Mantra', secondaryLabel: 'Chant' },
+      ]}
+      selected={selected}
+      onChange={setSelected}
+      // Optional standalone overrides:
+      // emptyText="No options available"
+      // doneLabel="Done"
+      // closeLabel="Close"
+      // theme={{ primary: '#1e40af' }}
+    />
+  );
+}
+```
+
 ## Exported Components
 
 ### Main Components
@@ -240,6 +272,7 @@ Override default drawer sections:
 - `ManagementSearch` - Search input
 - `ErrorText` - Error message display
 - `ConfirmDialog` - Confirmation modal
+- `MultiSelectDropdown` - Reusable multi-select modal dropdown (`MultiSelectDropdownProps`, `MultiSelectOption`)
 
 ### API
 - `loadToken()` - Load auth token from storage

@@ -113,3 +113,33 @@ CREATE TRIGGER IF NOT EXISTS centers_in_use BEFORE DELETE ON centers
 WHEN EXISTS (SELECT 1 FROM users u, json_each(COALESCE(u.associated_centers, '[]')) c WHERE c.value = CAST(OLD.id AS INTEGER))
 BEGIN SELECT RAISE(ABORT, 'SAI_CENTER_IN_USE'); END;
 -- END USER INTEGRITY
+
+-- ============================================================================
+-- FEEDBACK TABLE
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS feedback (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL CHECK (category IN ('bug', 'feature', 'improvement', 'question', 'other')),
+    feedback TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    ip_address TEXT,
+    user_agent TEXT,
+    url TEXT,
+    status TEXT DEFAULT 'new' CHECK (status IN ('new', 'in-progress', 'resolved', 'closed')),
+    admin_notes TEXT,
+    updated_by TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status);
+CREATE INDEX IF NOT EXISTS idx_feedback_category ON feedback(category);
+CREATE INDEX IF NOT EXISTS idx_feedback_created_at ON feedback(created_at DESC);
+
+CREATE TRIGGER IF NOT EXISTS feedback_updated_at_trigger
+    BEFORE UPDATE ON feedback
+    FOR EACH ROW
+BEGIN
+    UPDATE feedback SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
+

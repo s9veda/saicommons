@@ -3,7 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
-import type { User, ProfileDrawerProps } from './types';
+import type { User, ProfileDrawerProps, DrawerSection, DrawerSectionContext } from './types';
+import { SectionOrder } from './types';
 import { LoginScreen } from './LoginScreen';
 import { createColors } from './ui';
 import { DrawerThemeProvider, useDrawerTheme } from './Context';
@@ -11,7 +12,7 @@ import { createTheme } from './theme';
 import { getDrawerStyles } from './DrawerStyles';
 import { api, ApiError, type Center } from './api';
 import { ManagementView } from './ManagementView';
-import { renderDefaultHeader, renderUserIdentity, renderDefaultAccessSection, renderCenterAccessSection, renderManagementButton, renderSignOutButton, renderErrorText } from './DrawerRender';
+import { renderDefaultHeader, renderUserIdentity, renderDefaultAccessSection, renderCenterAccessSection, renderManagementButton, renderSignOutButton, renderErrorText, renderSendFeedbackSection } from './DrawerRender';
 import { DrawerLanguageProvider } from './LanguageContext';
 import { LanguageSelector } from './LanguageSelector';
 import { createTranslator } from './translations';
@@ -34,15 +35,18 @@ export function ProfileDrawer({
   translateAuth,
   signedOutFooter,
   language,
+  sections: customSections = [],
+  feedbackUrl,
 }: ProfileDrawerProps) {
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(390, width * 0.9);
   const progress = useRef(new Animated.Value(0)).current;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [management, setManagement] = useState<'centers' | 'users' | null>(null);
+  const [management, setManagement] = useState<'centers' | 'users' | 'feedback' | null>(null);
   const [centerState, setCenterState] = useState<{ userId: string; centers: Center[]; loading: boolean; error: string } | null>(null);
   const [centersRevision, setCentersRevision] = useState(0);
+  const [feedbackExpanded, setFeedbackExpanded] = useState(false);
   const hasCustomContent = !!signedInContent;
   const t = createTranslator(language?.locale ?? 'en');
 
@@ -50,7 +54,10 @@ export function ProfileDrawer({
   const theme = themeOverride ? createTheme({ ...inheritedTheme, ...themeOverride }) : inheritedTheme;
 
   useEffect(() => {
-    if (!visible) setManagement(null);
+    if (!visible) {
+      setManagement(null);
+      setFeedbackExpanded(false);
+    }
   }, [visible]);
 
   useEffect(() => {
@@ -90,19 +97,164 @@ export function ProfileDrawer({
     }
   }
 
+  async function submitFeedback(feedback: string, email: string, category: 'bug' | 'feature' | 'improvement' | 'question' | 'other' = 'other', captchaAnswer: number) {
+    setBusy(true);
+    try {
+      await api.submitFeedback(feedback, email, undefined, category, captchaAnswer, feedbackUrl);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const colors = createColors(theme);
   const styles = getDrawerStyles(theme);
   const canManageUsers = !!user && (user.is_admin || user.editor_for.length > 0);
   const canManageCenters = !!user?.is_admin;
+  const canManageFeedback = !!user?.is_admin;
   const needsCenters = !!user && !user.is_admin && (user.editor_for.length > 0 || user.associated_centers.length > 0);
   const currentCenters = needsCenters && centerState?.userId === user?.id ? centerState : null;
+
+  // Build section context for render functions
+  const sectionContext: DrawerSectionContext = {
+    user,
+    colors,
+    styles,
+    t,
+    onClose: close,
+    onSignOut: signOut,
+    busy,
+    error,
+    setError,
+    setBusy,
+    enableManagement,
+    authConfig,
+    enableRegistration: !!enableRegistration,
+    translateAuth,
+    language,
+    signedOutDescription,
+    headerContent,
+    signedInContent,
+    signedOutContent,
+    signedOutFooter,
+    onSignedIn,
+    onManagementChanged,
+    canManageCenters,
+    canManageUsers,
+    canManageFeedback,
+  };
+
+  // Build signed-out sections (Sign In, Sign Up, Review Access)
+  const signedOutSections: DrawerSection[] = [
+    {
+      id: 'signin',
+      order: SectionOrder.SIGN_IN,
+      enabled: true,
+      render: (ctx) => (
+        <LoginScreen
+          onSignedIn={ctx.onSignedIn}
+          authConfig={ctx.authConfig}
+          signedOutDescription={ctx.signedOutDescription}
+          enableRegistration={ctx.enableRegistration}
+          translateAuth={ctx.translateAuth}
+        />
+      ),
+    },
+  ];
+
+  if (enableRegistration) {
+    signedOutSections.push({
+      id: 'signup',
+      order: SectionOrder.SIGN_UP,
+      enabled: true,
+      render: (ctx) => null, // Sign up is part of LoginScreen
+    });
+  }
+
+  const enableReviewLogin = authConfig?.enableReviewLogin === true
+    && (Platform.OS === 'ios' || Platform.OS === 'android' || (Platform.OS === 'web' && authConfig.enableReviewLoginOnWeb === true));
+
+  if (enableReviewLogin) {
+    signedOutSections.push({
+      id: 'review',
+      order: SectionOrder.REVIEW_ACCESS,
+      enabled: true,
+      render: (ctx) => null, // Review is part of LoginScreen
+    });
+  }
+
+  // Build signed-in sections (Manage Centers, Manage Users, Send Feedback, Sign Out)
+  const signedInSections: DrawerSection[] = [];
+
+  if (enableManagement && canManageCenters) {
+    signedInSections.push({
+      id: 'manage-centers',
+      order: SectionOrder.MANAGE_CENTERS,
+      enabled: true,
+      render: (ctx) => renderManagementButton(ctx.styles, ctx.colors, 'centers', () => setManagement('centers'), ctx.t),
+    });
+  }
+
+  if (enableManagement && canManageUsers) {
+    signedInSections.push({
+      id: 'manage-users',
+      order: SectionOrder.MANAGE_USERS,
+      enabled: true,
+      render: (ctx) => renderManagementButton(ctx.styles, ctx.colors, 'users', () => setManagement('users'), ctx.t),
+    });
+  }
+
+  // Send Feedback section
+  signedInSections.push({
+    id: 'send-feedback',
+    order: SectionOrder.SEND_FEEDBACK,
+    enabled: true,
+    render: (ctx) => renderSendFeedbackSection(
+      ctx.styles,
+      ctx.colors,
+      ctx.t,
+      () => setFeedbackExpanded((expanded) => !expanded),
+      feedbackExpanded,
+      submitFeedback,
+      ctx.busy,
+    ),
+  });
+
+  if (enableManagement && canManageFeedback) {
+    signedInSections.push({
+      id: 'manage-feedback',
+      order: SectionOrder.MANAGE_FEEDBACK,
+      enabled: true,
+      render: (ctx) => renderManagementButton(ctx.styles, ctx.colors, 'feedback', () => setManagement('feedback'), ctx.t),
+    });
+  }
+
+  // Sign Out section (always last among standard sections)
+  signedInSections.push({
+    id: 'signout',
+    order: 100,
+    enabled: true,
+    render: (ctx) => renderSignOutButton(ctx.styles, ctx.colors, ctx.onSignOut, ctx.busy, ctx.t),
+  });
+
+  // Add custom sections from external apps (order >= 11)
+  const allSignedInSections = [...signedInSections, ...customSections.filter(s => s.order >= SectionOrder.EXTERNAL_START)];
+  const allSignedOutSections = [...signedOutSections, ...customSections.filter(s => s.order >= SectionOrder.EXTERNAL_START)];
+
+  // Sort sections by order
+  const renderableSignedInSections = allSignedInSections
+    .filter(s => s.enabled !== false)
+    .sort((a, b) => a.order - b.order);
+  const renderableSignedOutSections = allSignedOutSections
+    .filter(s => s.enabled !== false)
+    .sort((a, b) => a.order - b.order);
+
   return (
     <DrawerLanguageProvider locale={language?.locale ?? 'en'}>
     <DrawerThemeProvider theme={theme}>
       <Modal visible={visible} transparent animationType="none" presentationStyle="overFullScreen" statusBarTranslucent onRequestClose={management ? () => setManagement(null) : close}>
         <StatusBar style="dark" />
         <SafeAreaProvider style={{ flex: 1 }}>
-          {management && user && enableManagement && (management === 'centers' ? canManageCenters : canManageUsers) ? (
+          {management && user && enableManagement && (management === 'centers' ? canManageCenters : management === 'feedback' ? canManageFeedback : canManageUsers) ? (
             <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: theme.bg }}>
               <ManagementView section={management} user={user} onBack={() => setManagement(null)} onChanged={onManagementChanged} />
             </SafeAreaView>
@@ -127,18 +279,17 @@ export function ProfileDrawer({
                           <>
                             {renderDefaultAccessSection(styles, colors, user, t)}
                             {renderCenterAccessSection(styles, colors, user, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.name])), needsCenters && (currentCenters?.loading ?? true), currentCenters?.error ?? '', () => setCentersRevision((value) => value + 1), t, new Map((currentCenters?.centers ?? []).map((center) => [center.id, center.badge_text_color])))}
+
+                            {/* Render ordered management sections */}
+                            {renderableSignedInSections.map((section) => (
+                              <React.Fragment key={section.id}>
+                                {section.render(sectionContext)}
+                              </React.Fragment>
+                            ))}
+
+                            {renderErrorText(styles, colors, error)}
                           </>
                         )}
-                        {enableManagement && canManageCenters && (
-                          renderManagementButton(styles, colors, 'centers', () => setManagement('centers'), t)
-                        )}
-                        {enableManagement && canManageUsers && (
-                          <>
-                            {renderManagementButton(styles, colors, 'users', () => setManagement('users'), t)}
-                          </>
-                        )}
-                        {renderSignOutButton(styles, colors, signOut, busy, t)}
-                        {renderErrorText(styles, colors, error)}
                       </>
                     ) : signedOutContent ? (
                       signedOutContent

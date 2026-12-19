@@ -8,8 +8,8 @@ import { AddButton } from './AddButton';
 export interface ManagementHeaderProps {
   title: string;
   description: string;
-  addLabel: string;
-  onAdd: () => void;
+  addLabel?: string;
+  onAdd?: () => void;
 }
 
 export function ManagementHeader({ title, description, addLabel, onAdd }: ManagementHeaderProps) {
@@ -24,7 +24,7 @@ export function ManagementHeader({ title, description, addLabel, onAdd }: Manage
           <Text accessibilityRole="header" style={styles.managementHeading}>{title}</Text>
           <Text style={styles.managementIntro}>{description}</Text>
         </View>
-        <AddButton label={addLabel} onPress={onAdd} />
+        {onAdd && addLabel ? <AddButton label={addLabel} onPress={onAdd} /> : <View style={{ width: 38 }} />}
       </View>
     </View>
   );

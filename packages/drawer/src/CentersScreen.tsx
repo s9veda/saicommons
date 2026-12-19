@@ -3,7 +3,7 @@ import { FlatList, Pressable, Platform, ScrollView, Text, View } from 'react-nat
 import { ApiError, api, type Center, type User } from './api';
 import { ColorPicker } from './ColorPicker';
 import { usersWithEmail } from './userFilters';
-import { AddButton, Badge, Button, Check, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, RowActions, confirmAction, useManagementTheme } from './managementUi';
+import { AddButton, Badge, Button, Check, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 
 const DEFAULT_COLOR = '#1e40af';
@@ -79,9 +79,20 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                 <Text style={managementStyles.rowMeta}>
                   {t(center.member_count === 1 ? 'countMember' : 'countMembers', { count: center.member_count })} · {t(center.editor_ids.length === 1 ? 'countEditor' : 'countEditors', { count: center.editor_ids.length })}
                 </Text>
-                {center.editor_ids.length > 0 && <Text numberOfLines={2} style={managementStyles.rowMeta}>
-                  {center.editor_ids.map((id) => usersById.get(id)?.name ?? t('unknown')).join(', ')}
-                </Text>}
+                {center.editor_ids.length > 0 && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                    {center.editor_ids.map((id, idx) => {
+                      const user = usersById.get(id);
+                      const isAdmin = user?.is_admin === true;
+                      return (
+                        <Text key={id} style={[managementStyles.rowMeta, { color: isAdmin ? '#047857' : undefined }]}>
+                          {user?.name ?? t('unknown')}
+                          {idx < center.editor_ids.length - 1 && ', '}
+                        </Text>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
               <RowActions name={center.name} onEdit={() => setEditing(center)} onDelete={() => void remove(center)} />
             </View></View>
@@ -107,20 +118,13 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
   const [name, setName] = useState(center?.name ?? '');
   const [color, setColor] = useState(center?.badge_text_color ?? DEFAULT_COLOR);
   const [editorIds, setEditorIds] = useState<Set<string>>(new Set(center?.editor_ids ?? []));
-  const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const validColor = /^#[0-9a-fA-F]{6}$/.test(color);
   const eligibleUsers = usersWithEmail(users);
-  const shown = eligibleUsers.filter((u) => `${u.name} ${u.email ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase()));
-  const visibleEditorCount = eligibleUsers.filter((user) => editorIds.has(user.id)).length;
-  const hiddenEditorCount = editorIds.size - visibleEditorCount;
+  const editorOptions = eligibleUsers.map((u) => ({ id: u.id, label: `${u.name} (${u.email})` }));
+  const editorCount = editorIds.size;
 
-  function toggle(id: string, on: boolean) {
-    const next = new Set(editorIds);
-    if (on) next.add(id); else next.delete(id);
-    setEditorIds(next);
-  }
   async function save() {
     setBusy(true);
     setError('');
@@ -154,16 +158,15 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
         ))}
       </View>
       {validColor && <View style={{ marginBottom: 12 }}><Badge label={name || t('preview')} color={color} /></View>}
-      <Text style={managementStyles.formLabel}>{t('centerEditors', { count: visibleEditorCount })}</Text>
-      {hiddenEditorCount > 0 && (
-        <Text style={{ color: colors.muted, marginBottom: 8 }}>
-          {t(hiddenEditorCount === 1 ? 'hiddenEditor' : 'hiddenEditors', { count: hiddenEditorCount })}
-        </Text>
-      )}
-      <Field label="" value={filter} onChangeText={setFilter} placeholder={t('searchUsers')} autoCapitalize="none" />
-      <ScrollView style={{ maxHeight: 220, marginBottom: 8 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-        {shown.map((u) => <Check key={u.id} label={`${u.name} (${u.email})`} value={editorIds.has(u.id)} onChange={(on) => toggle(u.id, on)} />)}
-      </ScrollView>
+      <Text style={managementStyles.formLabel}>{t('centerEditors', { count: editorCount })}</Text>
+      <MultiSelectDropdown
+        options={editorOptions}
+        selected={editorIds}
+        onChange={setEditorIds}
+        title={t('centerEditorsTitle')}
+        hint={t('centerEditorsHint')}
+        placeholder={t('noOptionsSelected')}
+      />
       <ErrorText message={error} />
       <View style={{ gap: 8, marginTop: 12 }}>
         <Button title={t(center ? 'saveChanges' : 'addCenter')} onPress={save} disabled={busy || !name.trim() || !validColor} />

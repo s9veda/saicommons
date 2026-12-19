@@ -22,6 +22,24 @@ export interface UserInput {
   editor_for: number[];
 }
 
+export type FeedbackCategory = 'bug' | 'feature' | 'improvement' | 'question' | 'other';
+export type FeedbackStatus = 'new' | 'in-progress' | 'resolved' | 'closed';
+
+export interface FeedbackItem {
+  id: string;
+  category: FeedbackCategory;
+  feedback: string;
+  email: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  url: string | null;
+  status: FeedbackStatus;
+  admin_notes: string | null;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export const GENDERS = ['Male', 'Female', 'Boy', 'Girl', 'Other'];
 
 export interface LoginResult {
@@ -513,4 +531,37 @@ export const api = {
   deleteUser: (id: string) => request(`/v1/admin/users/${id}`, 'DELETE'),
   setUserApproval: (id: string, status: 'approved' | 'rejected') =>
     request<{ user: User }>(`/v1/admin/users/${id}/approval`, 'POST', { status }),
+  submitFeedback: (
+    feedback: string,
+    email?: string,
+    context?: string,
+    category?: FeedbackCategory,
+    captchaAnswer?: number,
+    url?: string,
+  ) => {
+    const resolvedUrl = url?.trim() || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location?.href : undefined);
+    return request<{ ok: boolean; id?: string; message?: string }>('/v1/feedback', 'POST', {
+      feedback,
+      email,
+      context,
+      category,
+      captcha_answer: captchaAnswer,
+      url: resolvedUrl,
+    });
+  },
+  feedbackList: (params?: { status?: FeedbackStatus; category?: FeedbackCategory; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.category) query.set('category', params.category);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    const qs = query.toString();
+    return request<{ total: number; feedback: FeedbackItem[]; pagination: { limit: number; offset: number } }>(
+      qs ? `/v1/feedback?${qs}` : '/v1/feedback',
+    );
+  },
+  updateFeedback: (id: string, input: { status?: FeedbackStatus; admin_notes?: string | null }) =>
+    request<{ ok: boolean; message?: string }>(`/v1/feedback/${encodeURIComponent(id)}`, 'PATCH', input),
+  deleteFeedback: (id: string) =>
+    request<{ ok: boolean; message?: string }>(`/v1/feedback/${encodeURIComponent(id)}`, 'DELETE'),
 };

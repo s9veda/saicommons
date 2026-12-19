@@ -1,19 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
-import { api, ApiError, type Center } from './api';
+import { api, ApiError, type Center, type FeedbackItem } from './api';
 import type { User } from './types';
 import { CentersScreen } from './CentersScreen';
+import { FeedbackScreen } from './FeedbackScreen';
 import { UsersScreen } from './UsersScreen';
 import { useDrawerTheme } from './Context';
 import { useDrawerTranslation } from './LanguageContext';
 
-export function canManageManagementSection(section: 'centers' | 'users', user: User): boolean {
-  return section === 'centers' ? user.is_admin : user.is_admin || user.editor_for.length > 0;
+export type ManagementSection = 'centers' | 'users' | 'feedback';
+
+export function canManageManagementSection(section: ManagementSection, user: User): boolean {
+  return section === 'users' ? user.is_admin || user.editor_for.length > 0 : user.is_admin;
 }
 
 export function ManagementView({ section, user, onBack, onChanged }: {
-  section: 'centers' | 'users';
+  section: ManagementSection;
   user: User;
   onBack: () => void;
   onChanged?: () => void | Promise<void>;
@@ -22,21 +25,27 @@ export function ManagementView({ section, user, onBack, onChanged }: {
   const t = useDrawerTranslation();
   const [centers, setCenters] = useState<Center[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const canManageSection = canManageManagementSection(section, user);
 
   const reload = useCallback(async () => {
     try {
-      const [nextCenters, nextUsers] = await Promise.all([api.centers(), api.users()]);
-      setCenters(nextCenters);
-      setUsers(nextUsers);
+      if (section === 'feedback') {
+        const result = await api.feedbackList({ limit: 500 });
+        setFeedback(result.feedback);
+      } else {
+        const [nextCenters, nextUsers] = await Promise.all([api.centers(), api.users()]);
+        setCenters(nextCenters);
+        setUsers(nextUsers);
+      }
       setError('');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('managementLoadError'));
       throw e;
     }
-  }, [t]);
+  }, [section, t]);
 
   useEffect(() => {
     if (!canManageSection) return;
@@ -50,6 +59,9 @@ export function ManagementView({ section, user, onBack, onChanged }: {
     await reload();
   }, [reload, onChanged]);
 
+  const hasData = section === 'feedback' ? feedback.length > 0 : centers.length > 0 || users.length > 0;
+  const titleKey = section === 'centers' ? 'manageCenters' : section === 'feedback' ? 'manageFeedback' : 'manageUsers';
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
@@ -57,18 +69,20 @@ export function ManagementView({ section, user, onBack, onChanged }: {
           <ArrowLeft color={theme.text} size={22} />
         </Pressable>
         <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>
-          {t(section === 'centers' ? 'manageCenters' : 'manageUsers')}
+          {t(titleKey)}
         </Text>
       </View>
       {!canManageSection ? (
         <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>{t('noManagementPermission')}</Text>
       ) : error ? <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>{error}</Text> : null}
-      {canManageSection && (loading ? <ActivityIndicator style={{ marginTop: 32 }} /> : error && centers.length === 0 && users.length === 0 ? (
+      {canManageSection && (loading ? <ActivityIndicator style={{ marginTop: 32 }} /> : error && !hasData ? (
         <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void reload().catch(() => {}).finally(() => setLoading(false)); }} style={{ padding: 16 }}>
           <Text style={{ color: theme.primary }}>{t('retry')}</Text>
         </Pressable>
       ) : section === 'centers' ? (
         <CentersScreen centers={centers} users={users} reload={reloadAfterChange} />
+      ) : section === 'feedback' ? (
+        <FeedbackScreen feedback={feedback} reload={reloadAfterChange} />
       ) : (
         <UsersScreen users={users} centers={centers} me={user} reload={reloadAfterChange} />
       ))}
