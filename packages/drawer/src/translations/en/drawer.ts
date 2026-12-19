@@ -74,6 +74,7 @@ const en = {
   addUser: 'Add user',
   editCenter: 'Edit center',
   editUser: 'Edit user',
+  search: 'Search',
   searchCenters: 'Search centers',
   searchUsers: 'Search users',
   centersDescription: '{count} centers · assign editors to manage each one',

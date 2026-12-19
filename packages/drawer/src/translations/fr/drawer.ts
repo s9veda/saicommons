@@ -82,6 +82,7 @@ const fr: { [K in keyof typeof en]: string } = {
   feedbackCaptchaLabel: 'Captcha : Combien font {a} + {b} ?',
   feedbackCaptchaPlaceholder: 'Réponse',
   feedbackCaptchaError: 'Réponse incorrecte. Veuillez réessayer.',
+  search: 'Rechercher',
   manageFeedback: 'Gérer les commentaires',
   feedbackAndNotes: 'Consulter les envois, le statut et les notes',
   feedback: 'Commentaires',

@@ -82,6 +82,7 @@ const it: { [K in keyof typeof en]: string } = {
   feedbackCaptchaLabel: 'Captcha: Quanto fa {a} + {b}?',
   feedbackCaptchaPlaceholder: 'Risposta',
   feedbackCaptchaError: 'Risposta errata. Riprova.',
+  search: 'Cerca',
   manageFeedback: 'Gestisci feedback',
   feedbackAndNotes: 'Esamina invii, stato e note',
   feedback: 'Feedback',

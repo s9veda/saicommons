@@ -82,6 +82,7 @@ const te: { [K in keyof typeof en]: string } = {
   feedbackCaptchaLabel: 'Captcha: {a} + {b} ఎంత?',
   feedbackCaptchaPlaceholder: 'ఉత్తరం',
   feedbackCaptchaError: 'తప్పు ఉత్తరం. మళ్లీ ప్రయత్నించండి.',
+  search: 'వెతకండి',
   manageFeedback: 'అభిప్రాయాలను నిర్వహించండి',
   feedbackAndNotes: 'అభిప్రాయాలు, స్థితి మరియు గమనికలను సమీక్షించండి',
   feedback: 'అభిప్రాయాలు',

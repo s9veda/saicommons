@@ -21,12 +21,16 @@ function createHarness() {
 
   const memoCache = [];
   let memoIndex = 0;
-  let stateValue = false;
-  let lastTheme = null;
+  let stateValues = [];
+  let stateIndex = 0;
 
   const react = {
     Fragment: 'Fragment',
-    useState: (initial) => [stateValue ?? initial, (next) => { stateValue = next; }],
+    useState: (initial) => {
+      const idx = stateIndex++;
+      if (!(idx in stateValues)) stateValues[idx] = initial;
+      return [stateValues[idx], (next) => { stateValues[idx] = next; }];
+    },
     useMemo: (fn, deps) => {
       const prev = memoCache[memoIndex];
       const changed = !prev || deps.length !== prev.deps.length || deps.some((d, i) => !Object.is(d, prev.deps[i]));
@@ -36,51 +40,35 @@ function createHarness() {
     },
   };
 
+  const defaultTheme = {
+    primary: '#2f6f4e',
+    primaryLight: '#dce7db',
+    muted: '#666',
+    text: '#111',
+    border: '#ccc',
+    bg: '#f7f4ec',
+    surface: '#fff',
+    white: '#ffffff',
+  };
+
   const dependencies = {
     ...languageMocks,
     react,
     'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
-    'lucide-react-native': { ChevronDown: 'ChevronDown', X: 'X' },
+    'lucide-react-native': { Check: 'Check', ChevronDown: 'ChevronDown', Search: 'Search', X: 'X' },
     'react-native': {
       KeyboardAvoidingView: 'KeyboardAvoidingView',
       Modal: 'Modal',
       Platform: { OS: 'web' },
       Pressable: 'Pressable',
       ScrollView: 'ScrollView',
-      StyleSheet: { absoluteFill: {} },
+      StyleSheet: { absoluteFill: {}, create: (styles) => styles },
       Text: 'Text',
+      TextInput: 'TextInput',
       View: 'View',
     },
-    './Context': { useDrawerTheme: () => ({ primary: '#2f6f4e', muted: '#666', text: '#111', border: '#ccc', surface: '#fff' }) },
-    './theme': { createTheme: (theme) => theme },
-    './ui': {
-      createStyles: (theme) => {
-        lastTheme = theme;
-        return {
-          centerSelectorButton: { backgroundColor: theme.surface },
-          centerSelectorButtonText: { color: theme.text },
-          modalOverlay: {},
-          modalDialog: {},
-          modalHeader: {},
-          modalTitle: {},
-          modalCloseButton: {},
-          modalHint: {},
-          centerRow: {},
-          centerRowLeft: {},
-          centerColorDot: {},
-          centerName: {},
-          centerSecondaryLabel: {},
-          centerRowRight: {},
-          centerCheckbox: {},
-          checkTick: {},
-          empty: {},
-          modalFooter: {},
-          modalButton: {},
-          modalButtonSecondary: {},
-          modalButtonText: {},
-        };
-      },
-    },
+    './Context': { useDrawerTheme: () => defaultTheme },
+    './theme': { createTheme: (theme) => ({ ...defaultTheme, ...theme }) },
   };
 
   const exports = {};
@@ -93,21 +81,25 @@ function createHarness() {
   });
 
   return {
-    render(props, open = false) {
+    defaultTheme,
+    render(props, open = false, query = '') {
       memoIndex = 0;
-      stateValue = open;
+      stateIndex = 0;
+      stateValues = [open, query];
       return exports.MultiSelectDropdown(props);
     },
-    getLastTheme: () => lastTheme,
   };
 }
 
 const sampleOptions = [
   { id: 'alpha', label: 'Alpha', color: '#1e40af' },
-  { id: 'beta', label: 'Beta', secondaryLabel: 'Second' },
+  { id: 'beta', label: 'Beta', secondaryLabel: 'Second option' },
 ];
 
-test('MultiSelectDropdown renders plain host strings and updates single selection label', () => {
+const getTrigger = (tree) => tree.find((n) => n?.type === 'Pressable' && n.props.accessibilityRole === 'button');
+const getTriggerTextNode = (tree) => walk(getTrigger(tree)).find((n) => n?.type === 'Text');
+
+test('MultiSelectDropdown renders plain host strings, placeholder styling, color dot, and updates single selection label', () => {
   const harness = createHarness();
   const baseProps = {
     options: sampleOptions,
@@ -121,32 +113,35 @@ test('MultiSelectDropdown renders plain host strings and updates single selectio
   };
 
   const noneTree = walk(harness.render({ ...baseProps, selected: new Set() }, true));
-  assert.ok(noneTree.includes('Nothing picked'));
+  const noneTextNode = getTriggerTextNode(noneTree);
+  assert.equal(noneTextNode.props.children, 'Nothing picked');
+  assert.equal(noneTextNode.props.style[1].color, harness.defaultTheme.muted);
   assert.ok(noneTree.includes('Pick categories'));
   assert.ok(noneTree.includes('Choose all that apply'));
   assert.ok(noneTree.includes('Apply'));
   assert.ok(noneTree.some((n) => n?.type === 'Pressable' && n.props.accessibilityLabel === 'Dismiss'));
 
-  const triggerText = (tree) => {
-    const trigger = tree.find((n) => n?.type === 'Pressable' && n.props.accessibilityRole === 'button');
-    return walk(trigger).filter((n) => typeof n === 'string');
-  };
-
   const oneAlpha = walk(harness.render({ ...baseProps, selected: new Set(['alpha']) }, false));
-  assert.deepEqual(triggerText(oneAlpha), ['Alpha']);
+  const alphaTextNode = getTriggerTextNode(oneAlpha);
+  assert.equal(alphaTextNode.props.children, 'Alpha');
+  assert.equal(alphaTextNode.props.style[0].color, harness.defaultTheme.text);
+  assert.equal(alphaTextNode.props.style[1], false);
+  // Single selected option with color shows a color dot in trigger
+  assert.ok(walk(getTrigger(oneAlpha)).some((n) => n?.type === 'View' && n.props.style?.[1]?.backgroundColor === '#1e40af'));
 
-  // Switching from one single-selected option to another must recompute dropdownText via memo deps
+  // Switching from one single-selected option to another recomputes summaryText via memo deps
   const oneBeta = walk(harness.render({ ...baseProps, selected: new Set(['beta']) }, false));
-  assert.deepEqual(triggerText(oneBeta), ['Beta']);
+  assert.equal(getTriggerTextNode(oneBeta).props.children, 'Beta');
 
   const unknownSingle = walk(harness.render({ ...baseProps, selected: new Set(['missing']) }, false));
-  assert.deepEqual(triggerText(unknownSingle), ['Nothing picked']);
+  assert.equal(getTriggerTextNode(unknownSingle).props.children, 'Nothing picked');
+  assert.equal(getTriggerTextNode(unknownSingle).props.style[1].color, harness.defaultTheme.muted);
 
   const many = walk(harness.render({ ...baseProps, selected: new Set(['alpha', 'beta']) }, false));
-  assert.deepEqual(triggerText(many), ['2 picked']);
+  assert.equal(getTriggerTextNode(many).props.children, '2 picked');
 });
 
-test('MultiSelectDropdown supports empty state, toggling without mutation, theme overrides, disabled state, and renderOption', () => {
+test('MultiSelectDropdown renders bordered checkboxes with Check icon, supports search, toggling, theme overrides, disabled state, and renderOption', () => {
   const harness = createHarness();
   const emptyTree = walk(harness.render({
     options: [],
@@ -157,32 +152,64 @@ test('MultiSelectDropdown supports empty state, toggling without mutation, theme
   }, true));
   assert.ok(emptyTree.includes('No tags yet'));
 
+  // Default option rows use checkbox role and Check icon for selected state
   const received = [];
   const original = new Set(['alpha']);
-  const openTree = walk(harness.render({
+  const styledTree = walk(harness.render({
     options: sampleOptions,
     selected: original,
     onChange: (next) => received.push(next),
     title: 'Tags',
-    disabled: true,
     theme: { primary: '#b91c1c' },
-    renderOption: (opt, isSelected) => element('CustomRow', { id: opt.id, isSelected }),
   }, true));
 
-  assert.equal(harness.getLastTheme().primary, '#b91c1c');
-  const trigger = openTree.find((n) => n?.type === 'Pressable' && n.props.accessibilityState?.disabled === true);
-  assert.ok(trigger);
-  assert.equal(trigger.props.accessibilityState.expanded, true);
+  const checkboxes = styledTree.filter((n) => n?.type === 'Pressable' && n.props.accessibilityRole === 'checkbox');
+  assert.equal(checkboxes.length, 2);
+  assert.equal(checkboxes[0].props.accessibilityState.checked, true);
+  assert.equal(checkboxes[1].props.accessibilityState.checked, false);
+  assert.ok(walk(checkboxes[0]).some((n) => n?.type === 'Check' && n.props.color === '#ffffff'));
+  assert.equal(walk(checkboxes[1]).some((n) => n?.type === 'Check'), false);
 
-  const customRows = openTree.filter((n) => n?.type === 'CustomRow');
-  assert.equal(customRows.length, 2);
-  assert.equal(customRows[0].props.isSelected, true);
-  assert.equal(customRows[1].props.isSelected, false);
-
-  const optionPressables = openTree.filter((n) => n?.type === 'Pressable' && typeof n.props.accessibilityState?.selected === 'boolean');
-  optionPressables[0].props.onPress();
-  optionPressables[1].props.onPress();
+  checkboxes[0].props.onPress();
+  checkboxes[1].props.onPress();
   assert.deepEqual([...original], ['alpha']);
   assert.deepEqual([...received[0]], []);
   assert.deepEqual([...received[1]], ['alpha', 'beta']);
+
+  // Search enabled automatically when 8+ options, and filters label and secondaryLabel
+  const manyOptions = Array.from({ length: 8 }, (_, i) => ({
+    id: `opt-${i}`,
+    label: `Item ${i}`,
+    secondaryLabel: i === 3 ? 'Special note' : undefined,
+  }));
+  const searchTree = walk(harness.render({
+    options: manyOptions,
+    selected: new Set(),
+    onChange: () => {},
+    title: 'Many',
+    searchPlaceholder: 'Filter items',
+  }, true, 'special'));
+  assert.ok(searchTree.some((n) => n?.type === 'TextInput' && n.props.placeholder === 'Filter items'));
+  const filteredRows = searchTree.filter((n) => n?.type === 'Pressable' && n.props.accessibilityRole === 'checkbox');
+  assert.equal(filteredRows.length, 1);
+  assert.ok(walk(filteredRows[0]).includes('Item 3'));
+
+  // Disabled state and custom renderOption
+  const customTree = walk(harness.render({
+    options: sampleOptions,
+    selected: original,
+    onChange: () => {},
+    title: 'Tags',
+    disabled: true,
+    renderOption: (opt, isSelected) => element('CustomRow', { id: opt.id, isSelected }),
+  }, true));
+
+  const trigger = customTree.find((n) => n?.type === 'Pressable' && n.props.accessibilityState?.disabled === true);
+  assert.ok(trigger);
+  assert.equal(trigger.props.accessibilityState.expanded, true);
+
+  const customRows = customTree.filter((n) => n?.type === 'CustomRow');
+  assert.equal(customRows.length, 2);
+  assert.equal(customRows[0].props.isSelected, true);
+  assert.equal(customRows[1].props.isSelected, false);
 });

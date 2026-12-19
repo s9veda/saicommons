@@ -82,6 +82,7 @@ const hi: { [K in keyof typeof en]: string } = {
   feedbackCaptchaLabel: 'Captcha: {a} + {b} कितना है?',
   feedbackCaptchaPlaceholder: 'उत्तर',
   feedbackCaptchaError: 'गलत उत्तर। कृपया फिर से प्रयास करें।',
+  search: 'खोजें',
   manageFeedback: 'प्रतिक्रिया प्रबंधित करें',
   feedbackAndNotes: 'संदेश, स्थिति और नोट्स की समीक्षा करें',
   feedback: 'प्रतिक्रिया',

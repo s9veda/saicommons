@@ -82,6 +82,7 @@ const ta: { [K in keyof typeof en]: string } = {
   feedbackCaptchaLabel: 'Captcha: {a} + {b} எவ்வளவு?',
   feedbackCaptchaPlaceholder: 'பதில்',
   feedbackCaptchaError: 'தவறான பதில். மீண்டும் முயற்சிக்கவும்.',
+  search: 'தேடு',
   manageFeedback: 'கருத்துகளை நிர்வகி',
   feedbackAndNotes: 'கருத்துகள், நிலை மற்றும் குறிப்புகளை மதிப்பாய்வு செய்க',
   feedback: 'கருத்துகள்',

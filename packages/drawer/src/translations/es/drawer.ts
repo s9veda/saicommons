@@ -76,6 +76,7 @@ const es: { [K in keyof typeof en]: string } = {
   addUser: 'Añadir usuario',
   editCenter: 'Editar centro',
   editUser: 'Editar usuario',
+  search: 'Buscar',
   searchCenters: 'Buscar centros',
   searchUsers: 'Buscar usuarios',
   centersDescription: '{count} centros · asigna editores para administrar cada uno',

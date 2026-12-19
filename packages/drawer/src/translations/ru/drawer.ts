@@ -82,6 +82,7 @@ const ru: { [K in keyof typeof en]: string } = {
   feedbackCaptchaLabel: 'Captcha: Сколько будет {a} + {b}?',
   feedbackCaptchaPlaceholder: 'Ответ',
   feedbackCaptchaError: 'Неверный ответ. Попробуйте снова.',
+  search: 'Поиск',
   manageFeedback: 'Управление отзывами',
   feedbackAndNotes: 'Просмотр отзывов, статусов и заметок',
   feedback: 'Отзывы',
