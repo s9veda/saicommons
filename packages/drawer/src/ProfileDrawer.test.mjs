@@ -110,12 +110,13 @@ test('management sections are independently permission-gated', () => {
 
 test('editors can only edit non-admin users with nonempty centers entirely in their scope', () => {
   const { canEditUser, validateUserInput } = load('./UsersScreen.tsx', {
-    react: { useMemo: (callback) => callback(), useState: () => [null, () => {}] },
+    react: { useEffect: () => {}, useMemo: (callback) => callback(), useState: () => [null, () => {}] },
     'react/jsx-runtime': { jsx: element, jsxs: element },
-    'lucide-react-native': { MailX: 'MailX' },
+    'lucide-react-native': { CheckSquare: 'CheckSquare', GitMerge: 'GitMerge', MailX: 'MailX', Square: 'Square' },
     'react-native': {},
     './api': { ApiError: Error, GENDERS: [], api: {} },
     './AlphabetIndex': {},
+    './UserMergeModal': {},
     './managementUi': {},
   });
   const editor = { ...user, is_admin: false, editor_for: [1, 2] };
@@ -150,17 +151,19 @@ function usersScreen(platform, accountOrList, centers, confirmAction, search = '
     }),
   };
   const { UsersScreen } = load('./UsersScreen.tsx', {
-    react: { useMemo: (callback) => callback(), useState: (initial) => {
+    react: { useEffect: () => {}, useMemo: (callback) => callback(), useState: (initial) => {
       const current = stateIndex++;
-      return [current === 1 ? search : current === 4 ? pendingOnly : initial, () => {}];
+      const value = current === 1 ? search : current === 4 ? pendingOnly : typeof initial === 'function' ? initial() : initial;
+      return [value, () => {}];
     } },
     'react/jsx-runtime': { jsx: element, jsxs: element },
-    'lucide-react-native': { MailX: 'MailX' },
-    'react-native': { FlatList: 'FlatList', Platform: { OS: platform }, Text: 'Text', View: 'View' },
+    'lucide-react-native': { CheckSquare: 'CheckSquare', GitMerge: 'GitMerge', MailX: 'MailX', Square: 'Square' },
+    'react-native': { FlatList: 'FlatList', Platform: { OS: platform }, Pressable: 'Pressable', Text: 'Text', View: 'View' },
     './api': { ApiError: Error, GENDERS: [], api: options.api ?? {} },
     './AlphabetIndex': { AlphabetIndex: 'AlphabetIndex', compareNames, useAlphabetJump },
+    './UserMergeModal': { UserMergeModal: 'UserMergeModal' },
     './managementUi': {
-      useManagementTheme: () => ({ colors: { danger: '#A64237' }, managementStyles: {} }),
+      useManagementTheme: () => ({ colors: { danger: '#A64237', primary: '#1F4B3B', white: '#FFFFFF', muted: '#666666', border: '#DDDDDD', surface: '#FFFFFF', text: '#111111' }, managementStyles: {} }),
       AddButton: 'AddButton', Badge: 'Badge', Button: 'Button', Chip: 'Chip', ErrorText: 'ErrorText',
       ManagementHeader: 'ManagementHeader', ManagementSearch: 'ManagementSearch',
       RowActions: 'RowActions', confirmAction,
@@ -313,8 +316,11 @@ test('web users and centers have the same spacing between add and search', () =>
   });
   const usersTree = usersScreen('web', user, [], async () => false);
   const centersTree = CentersScreen({ centers: [], users: [], reload: async () => {} });
-  const addPadding = (tree) => walk(tree).find((item) => item?.type === 'View'
-    && item.props.children?.type === 'AddButton').props.style.paddingBottom;
+  const addPadding = (tree) => walk(tree).find((item) => {
+    if (item?.type !== 'View') return false;
+    const children = Array.isArray(item.props.children) ? item.props.children : [item.props.children];
+    return children.some((child) => child?.type === 'AddButton');
+  }).props.style.paddingBottom;
   const list = walk(usersTree).find((item) => item?.type === 'FlatList');
   assert.equal(addPadding(usersTree) + list.props.contentContainerStyle.paddingTop, addPadding(centersTree));
 

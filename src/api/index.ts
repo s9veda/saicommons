@@ -5,7 +5,7 @@ import {
   type Ctx, type Env, type SessionClaims,
 } from './common';
 import { USER_SELECT, assertCentersExist, parseProfile, publicUser, type Profile, type UserRow } from './users';
-import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminSetApproval, adminUpdate } from './admin';
+import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminMergeUsers, adminSetApproval, adminUpdate } from './admin';
 import { createCenter, deleteCenter, getCenter, listCenters, updateCenter } from './centers';
 import { deleteFeedback, listFeedback, submitFeedback, updateFeedback } from './feedback';
 import { nameKey } from './name-key.mjs';
@@ -135,12 +135,11 @@ async function sendOtpEmail(env: Env, email: string, code: string, ttlMinutes: n
 async function reserveOtpSlot(env: Env, request: Request, email: string, client: string, config: OtpConfig): Promise<void> {
   const now = Date.now();
   const iso = new Date(now).toISOString();
-  const minuteCutoff = new Date(now - 60_000).toISOString();
-  const hourCutoff = new Date(now - 3_600_000).toISOString();
-  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
-  const ipHash = (await sha256(`${env.SESSION_SECRET}:${ip}`)).slice(0, 32);
+  const ipHash = await hashRateLimitIp(env, request);
   await query(env, 'DELETE FROM otp_request_log WHERE created_at < ?', [new Date(now - 86_400_000).toISOString()]);
   await query(env, 'DELETE FROM otp_codes WHERE expires_at < ?', [iso]);
+  const minuteCutoff = new Date(now - 60_000).toISOString();
+  const hourCutoff = new Date(now - 3_600_000).toISOString();
   const result = await query(env, `INSERT INTO otp_request_log (id, email, ip_hash, client, created_at)
     SELECT ?, ?, ?, ?, ?
     WHERE (SELECT COUNT(*) FROM otp_request_log WHERE email = ? AND created_at > ?) < ?
@@ -156,6 +155,15 @@ async function reserveOtpSlot(env: Env, request: Request, email: string, client:
     [email, config.emailPerMinute - 1, email, config.emailPerHour - 1, ipHash, config.ipPerHour - 1]);
     throw rateLimitError(rows[0], { email_minute: 60_000, email_hour: 3_600_000, ip_hour: 3_600_000 });
   }
+}
+
+async function hashRateLimitIp(env: Env, request: Request, scope = ''): Promise<string> {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+  return (await sha256(`${env.SESSION_SECRET}${scope}:${ip}`)).slice(0, 32);
+}
+
+function wantsNativeSsoToken(request: Request): boolean {
+  return request.headers.get('x-native-sso') === '1' && !request.headers.get('origin');
 }
 
 async function issueOtp(env: Env, email: string, purpose: 'register' | 'login', profile: Profile | null, config: OtpConfig): Promise<boolean> {
@@ -255,7 +263,7 @@ async function reserveReviewSlot(env: Env, request: Request, client: string): Pr
   const iso = new Date(now).toISOString();
   const minute = new Date(now - 60_000).toISOString();
   const hour = new Date(now - 3_600_000).toISOString();
-  const ipHash = (await sha256(`${env.SESSION_SECRET}:review:${request.headers.get('cf-connecting-ip') ?? 'unknown'}`)).slice(0, 32);
+  const ipHash = await hashRateLimitIp(env, request, ':review');
   await query(env, 'DELETE FROM otp_request_log WHERE created_at < ?', [new Date(now - 86_400_000).toISOString()]);
   const result = await query(env, `INSERT INTO otp_request_log (id, email, ip_hash, client, created_at)
     SELECT ?, 'review-login', ?, ?, ?
@@ -364,8 +372,7 @@ async function sessionAuthResponse(
     issueToken(env, user.id, client, version, authentication, verifiedEmail, reviewBindingValue),
     issueSsoToken(env, user.id, version, authentication, verifiedEmail, reviewBindingValue),
   ]);
-  const includeNativeSso = request.headers.get('x-native-sso') === '1' && !request.headers.get('origin');
-  const response = json(status, { user: publicUser(user), token, ...(includeNativeSso ? { sso_token: ssoToken } : {}) });
+  const response = json(status, { user: publicUser(user), token, ...(wantsNativeSsoToken(request) ? { sso_token: ssoToken } : {}) });
   appendSsoCookies(response, request, ssoToken);
   return response;
 }
@@ -405,8 +412,7 @@ async function session({ request, env, client }: Ctx): Promise<Response> {
     const token = await issueToken(env, user.id, client, Number(user.session_version), authentication, claims.verifiedEmail ?? undefined, claims.reviewBinding ?? undefined);
     return json(200, { user: profile, token, authentication, verified_email: verifiedEmail });
   }
-  const includeNativeSso = request.headers.get('x-native-sso') === '1' && !request.headers.get('origin');
-  const ssoToken = includeNativeSso && authentication
+  const ssoToken = wantsNativeSsoToken(request) && authentication
     ? await issueSsoToken(env, user.id, Number(user.session_version), authentication, claims.verifiedEmail ?? undefined, claims.reviewBinding ?? undefined)
     : undefined;
   return json(200, { user: profile, authentication, verified_email: verifiedEmail, ...(ssoToken ? { sso_token: ssoToken } : {}) });
@@ -439,6 +445,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/v1\/admin\/users\/([^/]+)\/approval$/, auth: 'user-management', handler: adminSetApproval },
   { method: 'DELETE', pattern: /^\/v1\/admin\/users\/([^/]+)$/, auth: 'user-management', handler: adminDeleteById },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/import$/, auth: 'admin', handler: adminImport },
+  { method: 'POST', pattern: /^\/v1\/admin\/users\/merge$/, auth: 'user-management', handler: adminMergeUsers },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/delete$/, auth: 'admin', handler: adminDelete },
   { method: 'POST', pattern: /^\/v1\/feedback$/, auth: 'client', handler: submitFeedback },
   { method: 'GET', pattern: /^\/v1\/feedback$/, auth: 'admin', handler: listFeedback },

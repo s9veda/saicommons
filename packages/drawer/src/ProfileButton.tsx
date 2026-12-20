@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, View, StyleSheet } from 'react-native';
 import { CircleUserRound } from 'lucide-react-native';
-import type { User, ProfileButtonProps, DrawerTheme } from './types';
+import type { ProfileButtonProps } from './types';
 import { defaultTheme } from './theme';
 import { useDrawerTranslation } from './LanguageContext';
 

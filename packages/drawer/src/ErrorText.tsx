@@ -1,6 +1,5 @@
 import React from 'react';
 import { Text } from 'react-native';
-import type { DrawerTheme } from './theme';
 import { useDrawerTheme } from './Context';
 
 export function ErrorText({ message }: { message: string }) {

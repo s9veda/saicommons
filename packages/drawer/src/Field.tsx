@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, TextInput, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
-import type { DrawerTheme } from './theme';
 import { createStyles, createColors } from './ui';
 import { useDrawerTheme } from './Context';
 

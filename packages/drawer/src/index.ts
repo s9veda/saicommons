@@ -26,9 +26,7 @@ export {
   saveNativeSsoToken,
   getNativeSsoToken,
   clearNativeSsoSession,
-  saveSharedIosSsoToken,
   getSharedIosSsoToken,
-  clearSharedIosSsoSession,
   subscribeWebSsoSync,
   subscribeSsoSync,
   configureApi, 
@@ -47,6 +45,7 @@ export {
   type FeedbackItem,
   type LoginResult,
   type LoginRequestResult,
+  type MergeUsersResult,
   type RequestConfig
 } from './api';
 
@@ -72,7 +71,18 @@ export { Field } from './Field';
 export { ManagementHeader } from './ManagementHeader';
 export { ManagementSearch } from './ManagementSearch';
 export { ErrorText } from './ErrorText';
-export { ConfirmDialog } from './ConfirmDialog';
+export {
+  AlphabetIndex,
+  alphabetIndexStyles,
+  buildLetterStartMap,
+  compareNames,
+  findJumpIndexForLetter,
+  INDEX_LETTERS,
+  INDEX_MIN_ITEMS,
+  indexLetter,
+  pickLetterAtOffset,
+  useAlphabetJump,
+} from './AlphabetIndex';
 export {
   MultiSelectDropdown,
   type MultiSelectDropdownProps,
@@ -91,7 +101,6 @@ export { UsersScreen } from './UsersScreen';
 export { getDrawerStyles } from './DrawerStyles';
 export { 
   renderDefaultHeader, 
-  renderStatusBadge, 
   renderDefaultAccessSection, 
   renderSignOutButton, 
   renderErrorText, 

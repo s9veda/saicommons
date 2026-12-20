@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { MailX } from 'lucide-react-native';
-import { FlatList, Platform, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CheckSquare, GitMerge, MailX, Square } from 'lucide-react-native';
+import { FlatList, Platform, Pressable, Text, View } from 'react-native';
 import { ApiError, GENDERS, api, type Center, type User } from './api';
 import { AlphabetIndex, compareNames, useAlphabetJump } from './AlphabetIndex';
 import { AddButton, Badge, Button, Check, Chip, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, MultiSelectOption, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 import { createTranslator, type Translate, type TranslationKey } from './translations';
+import { UserMergeModal } from './UserMergeModal';
 
 const ROLES = ['all', 'admin', 'editor', 'viewer'] as const;
 const ROLE_KEYS = { all: 'allRoles', admin: 'roleAdmin', editor: 'roleEditor', viewer: 'viewer' } as const;
@@ -15,7 +16,13 @@ function getUserName(user: User) {
   return user.name;
 }
 
-export function UsersScreen({ users, centers, me, reload }: { users: User[]; centers: Center[]; me: User; reload: () => Promise<void> }) {
+export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
+  users: User[];
+  centers: Center[];
+  me: User;
+  reload: () => Promise<void>;
+  onMergeUsers?: (targetUserId: string, sourceUserIds: string[]) => Promise<void>;
+}) {
   const { colors, managementStyles } = useManagementTheme();
   const dangerColor = colors?.danger ?? '#A64237';
   const t = useDrawerTranslation();
@@ -25,6 +32,9 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
   const [centerFilter, setCenterFilter] = useState<number | null>(null);
   const [pendingOnly, setPendingOnly] = useState(false);
   const [error, setError] = useState('');
+  const [mergeMode, setMergeMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [showMergeModal, setShowMergeModal] = useState(false);
   const pendingCount = users.filter((user) => user.approval_status === 'pending').length;
   const isAdmin = me.is_admin;
   const manageableCenters = useMemo(
@@ -32,6 +42,59 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
     [centers, isAdmin, me.editor_for],
   );
   const centersById = useMemo(() => new Map(centers.map((c) => [c.id, c])), [centers]);
+
+  const selectedUsers = useMemo(
+    () => users.filter((u) => selectedIds.has(u.id)),
+    [users, selectedIds],
+  );
+
+  function exitMergeMode() {
+    setMergeMode(false);
+    setSelectedIds(new Set());
+    setShowMergeModal(false);
+  }
+
+  function toggleMergeSelection(userId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !mergeMode || showMergeModal) return;
+    if (typeof window === 'undefined') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        exitMergeMode();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mergeMode, showMergeModal]);
+
+  const mergeButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={mergeMode ? t('cancel') : t('selectUsersToMerge')}
+      onPress={() => (mergeMode ? exitMergeMode() : setMergeMode(true))}
+      style={({ pressed }) => ({
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: mergeMode ? colors.primary : `${colors.primary}22`,
+        borderWidth: mergeMode ? 0 : 1,
+        borderColor: colors.primary,
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      <GitMerge color={mergeMode ? colors.white : colors.primary} size={18} />
+    </Pressable>
+  );
 
   const shown = useMemo(() => users
     .filter((u) =>
@@ -71,9 +134,10 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
     <View style={{ flex: 1 }}>
       {Platform.OS !== 'web' ? (
         <ManagementHeader title={t('users')} description={t('usersDescription', { count: shown.length === users.length ? users.length : `${shown.length}/${users.length}` })}
-          addLabel={t('addUser')} onAdd={() => setEditing('new')} />
+          addLabel={t('addUser')} onAdd={() => setEditing('new')} extraActions={mergeButton} />
       ) : (
-        <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, flexDirection: 'row', justifyContent: 'flex-end' }}>
+        <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
+          {mergeButton}
           <AddButton label={t('addUser')} onPress={() => setEditing('new')} />
         </View>
       )}
@@ -100,38 +164,101 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
               <Chip label={t('allCenters')} selected={centerFilter === null} onPress={() => setCenterFilter(null)} />
               {centers.map((c) => <Chip key={c.id} label={c.name} color={c.badge_text_color} selected={centerFilter === c.id} onPress={() => setCenterFilter(centerFilter === c.id ? null : c.id)} />)}
             </View>
+            {mergeMode ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.primary, backgroundColor: `${colors.primary}12` }}>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 }}>
+                  {t('selectedCount', { count: selectedIds.size })}
+                </Text>
+                {selectedIds.size > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('clearSelection')}
+                    onPress={() => setSelectedIds(new Set())}
+                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
+                  >
+                    <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>{t('clearSelection')}</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('mergeSelected')}
+                  disabled={selectedIds.size < 2}
+                  onPress={() => setShowMergeModal(true)}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: colors.primary, opacity: selectedIds.size < 2 ? 0.45 : 1 }}
+                >
+                  <GitMerge color={colors.white} size={14} />
+                  <Text style={{ color: colors.white, fontSize: 12, fontWeight: '700' }}>{t('mergeSelected')}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('cancel')}
+                  onPress={exitMergeMode}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
+                >
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>{t('cancel')}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <ErrorText message={error} />
           </View>
         )}
         renderItem={({ item: user }) => {
           const email = user.email?.trim();
           const roleText = `${user.role && ROLE_KEYS[user.role] ? t(ROLE_KEYS[user.role]) : user.role}${user.approval_status === 'pending' ? ` · ${t('awaitingApprovalShort')}` : user.approval_status === 'rejected' ? ` · ${t('rejected')}` : ''}`;
-          return (
-          <View style={managementStyles.content}><View style={managementStyles.row}>
-            <View style={managementStyles.rowCopy}>
-              <Text numberOfLines={1} style={managementStyles.rowName}>{user.name}{user.id === me.id ? ` (${t('you')})` : ''}</Text>
-              {email ? (
-                <Text numberOfLines={1} style={managementStyles.rowMeta}>{email} · {roleText}</Text>
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                    <MailX color={dangerColor} size={11} strokeWidth={2} />
-                    <Text numberOfLines={1} style={{ color: dangerColor, fontSize: 10, fontWeight: '600' }}>{t('noEmail')}</Text>
-                  </View>
-                  <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
+          const canSelect = canEditUser(user, me) || (me.is_admin && user.id === me.id);
+          const isSelected = selectedIds.has(user.id);
+          const rowContent = (
+            <>
+              {mergeMode ? (
+                <View style={{ paddingRight: 8, opacity: canSelect ? 1 : 0.35 }}>
+                  {isSelected
+                    ? <CheckSquare color={colors.primary} size={20} />
+                    : <Square color={colors.muted} size={20} />}
                 </View>
-              )}
-              {user.associated_centers.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                {user.associated_centers.map((id) => {
-                  const c = centersById.get(id);
-                  return c ? <Badge key={id} label={user.editor_for.includes(id) ? `${c.name} ✎` : c.name} color={c.badge_text_color} /> : null;
-                })}
-              </View>}
-            </View>
-            {canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
-              onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}
-              onReject={!user.is_admin && user.id !== me.id && user.approval_status !== 'rejected' ? () => void decide(user, 'rejected') : undefined} />}
-          </View>
+              ) : null}
+              <View style={managementStyles.rowCopy}>
+                <Text numberOfLines={1} style={managementStyles.rowName}>{user.name}{user.id === me.id ? ` (${t('you')})` : ''}</Text>
+                {email ? (
+                  <Text numberOfLines={1} style={managementStyles.rowMeta}>{email} · {roleText}</Text>
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                      <MailX color={dangerColor} size={11} strokeWidth={2} />
+                      <Text numberOfLines={1} style={{ color: dangerColor, fontSize: 10, fontWeight: '600' }}>{t('noEmail')}</Text>
+                    </View>
+                    <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
+                  </View>
+                )}
+                {user.associated_centers.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                  {user.associated_centers.map((id) => {
+                    const c = centersById.get(id);
+                    return c ? <Badge key={id} label={user.editor_for.includes(id) ? `${c.name} ✎` : c.name} color={c.badge_text_color} /> : null;
+                  })}
+                </View>}
+              </View>
+              {!mergeMode && canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
+                onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}
+                onReject={!user.is_admin && user.id !== me.id && user.approval_status !== 'rejected' ? () => void decide(user, 'rejected') : undefined} />}
+            </>
+          );
+          return (
+          <View style={managementStyles.content}>
+            {mergeMode ? (
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected, disabled: !canSelect }}
+                accessibilityLabel={user.name}
+                disabled={!canSelect}
+                onPress={() => toggleMergeSelection(user.id)}
+                style={[managementStyles.row, !canSelect && { opacity: 0.45 }, isSelected && { backgroundColor: `${colors.primary}10` }]}
+              >
+                {rowContent}
+              </Pressable>
+            ) : (
+              <View style={managementStyles.row}>
+                {rowContent}
+              </View>
+            )}
           </View>
           );
         }}
@@ -146,6 +273,23 @@ export function UsersScreen({ users, centers, me, reload }: { users: User[]; cen
           me={me}
           onClose={() => setEditing(null)}
           onSaved={async () => { setEditing(null); await reload(); }}
+        />
+      )}
+      {showMergeModal && selectedUsers.length >= 2 && (
+        <UserMergeModal
+          selectedUsers={selectedUsers}
+          centers={centers}
+          me={me}
+          onClose={() => setShowMergeModal(false)}
+          onConfirm={async (targetUserId, sourceUserIds) => {
+            if (onMergeUsers) {
+              await onMergeUsers(targetUserId, sourceUserIds);
+            } else {
+              await api.mergeUsers(targetUserId, sourceUserIds);
+            }
+            exitMergeMode();
+            await reload();
+          }}
         />
       )}
     </View>
@@ -218,20 +362,6 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
     [centers]
   );
 
-  function setMembership(id: number, on: boolean) {
-    const m = new Set(member);
-    const e = new Set(editor);
-    if (on) m.add(id); else { m.delete(id); e.delete(id); }
-    setMember(m);
-    setEditor(e);
-  }
-  function setEditing(id: number, on: boolean) {
-    const m = new Set(member);
-    const e = new Set(editor);
-    if (on) { e.add(id); m.add(id); if (isAdmin) setIsAdmin(false); } else e.delete(id);
-    setMember(m);
-    setEditor(e);
-  }
   async function save() {
     const validationError = validateUserInput({ name, email, isAdmin, member, editor }, t);
     if (validationError) {

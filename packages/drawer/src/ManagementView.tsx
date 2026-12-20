@@ -15,11 +15,12 @@ export function canManageManagementSection(section: ManagementSection, user: Use
   return section === 'users' ? user.is_admin || user.editor_for.length > 0 : user.is_admin;
 }
 
-export function ManagementView({ section, user, onBack, onChanged }: {
+export function ManagementView({ section, user, onBack, onChanged, onMergeUsers }: {
   section: ManagementSection;
   user: User;
   onBack: () => void;
   onChanged?: () => void | Promise<void>;
+  onMergeUsers?: (targetUserId: string, sourceUserIds: string[]) => Promise<void>;
 }) {
   const theme = useDrawerTheme();
   const t = useDrawerTranslation();
@@ -84,7 +85,7 @@ export function ManagementView({ section, user, onBack, onChanged }: {
       ) : section === 'feedback' ? (
         <FeedbackScreen feedback={feedback} reload={reloadAfterChange} />
       ) : (
-        <UsersScreen users={users} centers={centers} me={user} reload={reloadAfterChange} />
+        <UsersScreen users={users} centers={centers} me={user} reload={reloadAfterChange} onMergeUsers={onMergeUsers} />
       ))}
     </View>
   );

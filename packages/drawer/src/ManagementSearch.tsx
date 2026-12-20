@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, TextInput } from 'react-native';
 import { Search } from 'lucide-react-native';
-import type { DrawerTheme } from './theme';
 import { createStyles } from './ui';
 import { useDrawerTheme } from './Context';
 

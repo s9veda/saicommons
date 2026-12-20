@@ -4,6 +4,5 @@
     "strict": true,
     "moduleResolution": "bundler",
     "types": ["node"]
-  },
-  "exclude": ["example.tsx"]
+  }
 }

@@ -141,6 +141,8 @@ export interface ProfileDrawerProps {
   enableManagement?: boolean;
   /** Called after management data changes */
   onManagementChanged?: () => void | Promise<void>;
+  /** Optional custom merge handler so host apps can also migrate app-specific records referencing user IDs. */
+  onMergeUsers?: (targetUserId: string, sourceUserIds: string[]) => Promise<void>;
   /** Custom content to render in the drawer header */
   headerContent?: React.ReactNode;
   /** Custom content to render below user info when signed in */

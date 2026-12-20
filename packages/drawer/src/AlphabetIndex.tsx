@@ -1,10 +1,19 @@
 import React, { type ComponentRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type FlatList, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  buildLetterStartMap,
+  compareNames,
+  findJumpIndexForLetter,
+  INDEX_LETTERS,
+  INDEX_MIN_ITEMS,
+  indexLetter,
+  pickLetterAtOffset,
+} from './alphabetIndexHelpers';
 import { useDrawerTheme } from './Context';
 import { useDrawerTranslation } from './LanguageContext';
 
-export const INDEX_LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#'] as const;
-export const INDEX_MIN_ITEMS = 15;
+export { buildLetterStartMap, compareNames, findJumpIndexForLetter, INDEX_LETTERS, INDEX_MIN_ITEMS, indexLetter, pickLetterAtOffset };
+
 const WINDOW_SIZE = 24;
 const WINDOW_STEP = 40;
 const JUMP_SCROLL_SETTLE_MS = 350;
@@ -13,52 +22,6 @@ type ScrollableNodeLike = {
   scrollHeight?: number;
   scrollTop?: number;
 };
-
-export function indexLetter(title: string): string {
-  const first = title
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .charAt(0)
-    .toLocaleUpperCase();
-  return first >= 'A' && first <= 'Z' ? first : '#';
-}
-
-export function compareNames(first: string, second: string): number {
-  return first.localeCompare(second, undefined, { sensitivity: 'base' });
-}
-
-export function pickLetterAtOffset(offsetY: number, railHeight: number): string {
-  if (!Number.isFinite(offsetY) || !Number.isFinite(railHeight) || railHeight <= 0) {
-    return INDEX_LETTERS[0];
-  }
-  const position = Math.min(
-    INDEX_LETTERS.length - 1,
-    Math.max(0, Math.floor((offsetY / railHeight) * INDEX_LETTERS.length)),
-  );
-  return INDEX_LETTERS[position];
-}
-
-export function findJumpIndexForLetter(
-  letter: string,
-  letterStarts: ReadonlyMap<string, number>,
-  itemCount: number,
-): number | null {
-  if (itemCount <= 0) return null;
-  if (letter === '#') {
-    const symbolTarget = letterStarts.get('#');
-    return symbolTarget !== undefined ? symbolTarget : Math.max(0, itemCount - 12);
-  }
-  const startPos = INDEX_LETTERS.indexOf(letter as (typeof INDEX_LETTERS)[number]);
-  if (startPos >= 0) {
-    const lastAlphaPos = INDEX_LETTERS.indexOf('Z');
-    for (let position = startPos; position <= lastAlphaPos; position += 1) {
-      const target = letterStarts.get(INDEX_LETTERS[position]);
-      if (target !== undefined) return target;
-    }
-  }
-  return Math.max(0, itemCount - 12);
-}
 
 /**
  * Re-slices the list so a jumped letter renders at the top immediately, then expands
@@ -77,14 +40,7 @@ export function useAlphabetJump<T>(items: readonly T[], getName: (item: T) => st
   );
   const windowedItems = useMemo(() => items.slice(current.start, current.end), [items, current.start, current.end]);
 
-  const letterStartIndex = useMemo(() => {
-    const starts = new Map<string, number>();
-    items.forEach((item, position) => {
-      const letter = indexLetter(getName(item));
-      if (!starts.has(letter)) starts.set(letter, position);
-    });
-    return starts;
-  }, [items, getName]);
+  const letterStartIndex = useMemo(() => buildLetterStartMap(items, getName), [items, getName]);
   const availableLetters = useMemo(() => new Set(letterStartIndex.keys()), [letterStartIndex]);
 
   useLayoutEffect(() => {
@@ -163,7 +119,15 @@ export function useAlphabetJump<T>(items: readonly T[], getName: (item: T) => st
   };
 }
 
-export function AlphabetIndex({ available, onSelect }: { available: ReadonlySet<string>; onSelect: (letter: string) => void }) {
+export function AlphabetIndex({
+  available,
+  onSelect,
+  accessibilityLabel,
+}: {
+  available: ReadonlySet<string>;
+  onSelect: (letter: string) => void;
+  accessibilityLabel?: string;
+}) {
   const colors = useDrawerTheme();
   const t = useDrawerTranslation();
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
@@ -258,7 +222,7 @@ export function AlphabetIndex({ available, onSelect }: { available: ReadonlySet<
       ) : null}
       <View
         ref={railRef}
-        accessibilityLabel={t('alphabetIndex')}
+        accessibilityLabel={accessibilityLabel || t('alphabetIndex')}
         onLayout={(event) => {
           railHeightRef.current = event.nativeEvent.layout.height || 1;
         }}
@@ -284,6 +248,11 @@ export function AlphabetIndex({ available, onSelect }: { available: ReadonlySet<
     </>
   );
 }
+
+export const alphabetIndexStyles = StyleSheet.create({
+  listArea: { flex: 1, minHeight: 0 },
+  listContentWithIndex: { paddingRight: 26 },
+});
 
 const styles = StyleSheet.create({
   indexRail: {

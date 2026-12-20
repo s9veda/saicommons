@@ -48,6 +48,13 @@ export interface LoginResult {
   sso_token?: string;
 }
 
+export interface MergeUsersResult {
+  ok: boolean;
+  user: User;
+  merged_count: number;
+  added_center_ids: number[];
+}
+
 export interface LoginRequestResult {
   ok: boolean;
   message: string;
@@ -529,6 +536,11 @@ export const api = {
       id === null ? input : { ...input, email: input.email ?? null, revoke_sessions: input.revoke_sessions ?? false },
     ),
   deleteUser: (id: string) => request(`/v1/admin/users/${id}`, 'DELETE'),
+  mergeUsers: (targetUserId: string, sourceUserIds: string[]) =>
+    request<MergeUsersResult>('/v1/admin/users/merge', 'POST', {
+      target_user_id: targetUserId,
+      source_user_ids: sourceUserIds,
+    }),
   setUserApproval: (id: string, status: 'approved' | 'rejected') =>
     request<{ user: User }>(`/v1/admin/users/${id}/approval`, 'POST', { status }),
   submitFeedback: (

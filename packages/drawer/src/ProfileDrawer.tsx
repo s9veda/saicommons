@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
-import type { User, ProfileDrawerProps, DrawerSection, DrawerSectionContext } from './types';
+import type { ProfileDrawerProps, DrawerSection, DrawerSectionContext } from './types';
 import { SectionOrder } from './types';
 import { LoginScreen } from './LoginScreen';
 import { createColors } from './ui';
@@ -27,6 +27,7 @@ export function ProfileDrawer({
   authConfig,
   enableManagement = false,
   onManagementChanged,
+  onMergeUsers,
   headerContent,
   signedInContent,
   signedOutDescription,
@@ -143,45 +144,6 @@ export function ProfileDrawer({
     canManageFeedback,
   };
 
-  // Build signed-out sections (Sign In, Sign Up, Review Access)
-  const signedOutSections: DrawerSection[] = [
-    {
-      id: 'signin',
-      order: SectionOrder.SIGN_IN,
-      enabled: true,
-      render: (ctx) => (
-        <LoginScreen
-          onSignedIn={ctx.onSignedIn}
-          authConfig={ctx.authConfig}
-          signedOutDescription={ctx.signedOutDescription}
-          enableRegistration={ctx.enableRegistration}
-          translateAuth={ctx.translateAuth}
-        />
-      ),
-    },
-  ];
-
-  if (enableRegistration) {
-    signedOutSections.push({
-      id: 'signup',
-      order: SectionOrder.SIGN_UP,
-      enabled: true,
-      render: (ctx) => null, // Sign up is part of LoginScreen
-    });
-  }
-
-  const enableReviewLogin = authConfig?.enableReviewLogin === true
-    && (Platform.OS === 'ios' || Platform.OS === 'android' || (Platform.OS === 'web' && authConfig.enableReviewLoginOnWeb === true));
-
-  if (enableReviewLogin) {
-    signedOutSections.push({
-      id: 'review',
-      order: SectionOrder.REVIEW_ACCESS,
-      enabled: true,
-      render: (ctx) => null, // Review is part of LoginScreen
-    });
-  }
-
   // Build signed-in sections (Manage Centers, Manage Users, Send Feedback, Sign Out)
   const signedInSections: DrawerSection[] = [];
 
@@ -238,13 +200,9 @@ export function ProfileDrawer({
 
   // Add custom sections from external apps (order >= 11)
   const allSignedInSections = [...signedInSections, ...customSections.filter(s => s.order >= SectionOrder.EXTERNAL_START)];
-  const allSignedOutSections = [...signedOutSections, ...customSections.filter(s => s.order >= SectionOrder.EXTERNAL_START)];
 
   // Sort sections by order
   const renderableSignedInSections = allSignedInSections
-    .filter(s => s.enabled !== false)
-    .sort((a, b) => a.order - b.order);
-  const renderableSignedOutSections = allSignedOutSections
     .filter(s => s.enabled !== false)
     .sort((a, b) => a.order - b.order);
 
@@ -256,7 +214,7 @@ export function ProfileDrawer({
         <SafeAreaProvider style={{ flex: 1 }}>
           {management && user && enableManagement && (management === 'centers' ? canManageCenters : management === 'feedback' ? canManageFeedback : canManageUsers) ? (
             <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: theme.bg }}>
-              <ManagementView section={management} user={user} onBack={() => setManagement(null)} onChanged={onManagementChanged} />
+              <ManagementView section={management} user={user} onBack={() => setManagement(null)} onChanged={onManagementChanged} onMergeUsers={onMergeUsers} />
             </SafeAreaView>
           ) : (
           <View style={styles.root}>
@@ -296,6 +254,7 @@ export function ProfileDrawer({
                     ) : (
                       <>
                         <LoginScreen onSignedIn={onSignedIn} authConfig={authConfig} signedOutDescription={signedOutDescription} enableRegistration={enableRegistration} translateAuth={translateAuth} />
+                        {renderSendFeedbackSection(styles, colors, t, () => setFeedbackExpanded((expanded) => !expanded), feedbackExpanded, submitFeedback, busy, true)}
                         {signedOutFooter}
                       </>
                     )}

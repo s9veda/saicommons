@@ -35,23 +35,22 @@ function decodeValue(cell: WireValue): SqlValue {
   return String(cell.value);
 }
 
-async function pipeline(env: TursoEnv, statements: Array<{ sql: string; args?: SqlValue[] }>) {
+async function sendPipelineRequest<T>(env: TursoEnv, requests: unknown[]): Promise<T> {
   if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) throw new Error('Turso is not configured');
   const base = env.TURSO_DATABASE_URL.replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
   const response = await fetch(`${base}/v2/pipeline`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env.TURSO_AUTH_TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      requests: [
-        ...statements.map((s) => ({ type: 'execute', stmt: { sql: s.sql, args: (s.args ?? []).map(encodeArg) } })),
-        { type: 'close' },
-      ],
-    }),
+    body: JSON.stringify({ requests: [...requests, { type: 'close' }] }),
   });
   if (!response.ok) throw new Error(`Turso request failed with status ${response.status}`);
-  const body = await response.json() as {
+  return await response.json() as T;
+}
+
+async function pipeline(env: TursoEnv, statements: Array<{ sql: string; args?: SqlValue[] }>) {
+  const body = await sendPipelineRequest<{
     results?: Array<{ type: string; error?: unknown; response?: { result?: { cols: Array<{ name: string }>; rows: WireValue[][]; affected_row_count?: number } } }>;
-  };
+  }>(env, statements.map((s) => ({ type: 'execute', stmt: { sql: s.sql, args: (s.args ?? []).map(encodeArg) } })));
   return statements.map((_, i): QueryResult => {
     const entry = body.results?.[i];
     const result = entry?.response?.result;
@@ -71,8 +70,6 @@ export async function query(env: TursoEnv, sql: string, args: SqlValue[] = []): 
  * with a ROLLBACK step that runs if the COMMIT did not succeed.
  */
 export async function transaction(env: TursoEnv, statements: Array<{ sql: string; args?: SqlValue[] }>): Promise<void> {
-  if (!env.TURSO_DATABASE_URL || !env.TURSO_AUTH_TOKEN) throw new Error('Turso is not configured');
-  const base = env.TURSO_DATABASE_URL.replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
   const steps: Array<Record<string, unknown>> = [{ stmt: { sql: 'BEGIN' } }];
   statements.forEach((statement, i) => steps.push({
     condition: { type: 'ok', step: i },
@@ -81,15 +78,9 @@ export async function transaction(env: TursoEnv, statements: Array<{ sql: string
   const commit = steps.length;
   steps.push({ condition: { type: 'ok', step: commit - 1 }, stmt: { sql: 'COMMIT' } });
   steps.push({ condition: { type: 'not', cond: { type: 'ok', step: commit } }, stmt: { sql: 'ROLLBACK' } });
-  const response = await fetch(`${base}/v2/pipeline`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${env.TURSO_AUTH_TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ requests: [{ type: 'batch', batch: { steps } }, { type: 'close' }] }),
-  });
-  if (!response.ok) throw new Error(`Turso request failed with status ${response.status}`);
-  const body = await response.json() as {
+  const body = await sendPipelineRequest<{
     results?: Array<{ type: string; response?: { result?: { step_results?: unknown[]; step_errors?: unknown[] } } }>;
-  };
+  }>(env, [{ type: 'batch', batch: { steps } }]);
   const result = body.results?.[0];
   if (result?.type !== 'ok' || !result.response?.result?.step_results?.[commit] || result.response.result.step_errors?.[commit]) {
     const error = result?.response?.result?.step_errors?.find((item) => item);

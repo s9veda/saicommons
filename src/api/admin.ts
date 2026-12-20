@@ -20,12 +20,11 @@ export async function adminImport(ctx: Ctx): Promise<Response> {
     if (!email || seen.has(email)) throw new HttpError(400, 'Each user needs a unique valid email');
     seen.add(email);
     const profile = parseProfile(item);
-    if (item.is_admin !== undefined && typeof item.is_admin !== 'boolean') throw new HttpError(400, 'is_admin must be a boolean');
-    const editorFor = parseCenterList(item.editor_for, 'editor_for');
+    const { isAdmin, editorFor } = parseFlags(item);
     // Editors are always associated with the centers they edit.
     const associated = [...new Set([...profile.associated_centers, ...editorFor])];
-    validateManagedUser(profile.name, email, item.is_admin === true, editorFor, associated);
-    if (item.is_admin !== true) {
+    validateManagedUser(profile.name, email, isAdmin, editorFor, associated);
+    if (!isAdmin) {
       const { rows } = await query(ctx.env, 'SELECT id FROM users WHERE email = ? AND is_admin = 1', [email]);
       if (rows.length) throw new HttpError(409, 'Use user editing to remove administrator access');
     }
@@ -61,6 +60,33 @@ function validateManagedUser(name: string, email: string | null, isAdmin: boolea
   }
 }
 
+function parseOptionalEmail(rawEmail: unknown): string | null {
+  const email = normalizeEmail(rawEmail);
+  if (rawEmail != null && (typeof rawEmail !== 'string' || (rawEmail.trim() !== '' && !email))) {
+    throw new HttpError(400, 'A valid email is required when provided');
+  }
+  return email;
+}
+
+function reviewManagerClause(principal: NonNullable<Ctx['principal']>): { sql: string; args: Array<string | number> } {
+  if (!principal.review) return { sql: '', args: [] };
+  return {
+    sql: `AND manager.is_admin = 0 AND manager.email = ?
+      AND json_array_length(COALESCE(manager.associated_centers, '[]')) = 1
+      AND json_extract(manager.associated_centers, '$[0]') = ?
+      AND json_array_length(COALESCE(manager.editor_for, '[]')) = 1
+      AND json_extract(manager.editor_for, '$[0]') = ?`,
+    args: [principal.review.email, principal.review.centerId, principal.review.centerId],
+  };
+}
+
+function editorTargetCheckSql(alias: string): string {
+  return `${alias}.is_admin = 0
+    AND json_array_length(COALESCE(${alias}.associated_centers, '[]')) > 0
+    AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(${alias}.associated_centers, '[]')) member
+      WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))`;
+}
+
 function mutationGuard(ctx: Ctx, centers: number[] | null, target: boolean): { sql: string; args: Array<string | number> } {
   const principal = ctx.principal;
   if (!principal) return { sql: '1', args: [] };
@@ -68,23 +94,15 @@ function mutationGuard(ctx: Ctx, centers: number[] | null, target: boolean): { s
     sql: 'EXISTS (SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ? AND manager.is_admin = 1)',
     args: [principal.id, principal.sessionVersion],
   };
-  const targetCheck = target ? `AND users.is_admin = 0
-    AND json_array_length(COALESCE(users.associated_centers, '[]')) > 0
-    AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(users.associated_centers, '[]')) member
-      WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))` : '';
+  const targetCheck = target ? `AND ${editorTargetCheckSql('users')}` : '';
   const desiredCheck = centers ? `AND NOT EXISTS (SELECT 1 FROM json_each(?) member
     WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))` : '';
-  const reviewCheck = !principal.review ? '' : `AND manager.is_admin = 0 AND manager.email = ?
-    AND json_array_length(COALESCE(manager.associated_centers, '[]')) = 1
-    AND json_extract(manager.associated_centers, '$[0]') = ?
-    AND json_array_length(COALESCE(manager.editor_for, '[]')) = 1
-    AND json_extract(manager.editor_for, '$[0]') = ?`;
+  const review = reviewManagerClause(principal);
   return {
     sql: `EXISTS (SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
       AND manager.email IS NOT NULL AND json_array_length(COALESCE(manager.editor_for, '[]')) > 0
-      ${desiredCheck} ${targetCheck} ${reviewCheck})`,
-    args: [principal.id, principal.sessionVersion, ...(centers ? [JSON.stringify(centers)] : []),
-      ...(principal.review ? [principal.review.email, principal.review.centerId, principal.review.centerId] : [])],
+      ${desiredCheck} ${targetCheck} ${review.sql})`,
+    args: [principal.id, principal.sessionVersion, ...(centers ? [JSON.stringify(centers)] : []), ...review.args],
   };
 }
 
@@ -103,10 +121,7 @@ async function assertAdminRemovable(ctx: Ctx, target: { id: string; email: strin
 
 export async function adminCreate(ctx: Ctx): Promise<Response> {
   const payload = await readJson(ctx.request);
-  const email = normalizeEmail(payload.email);
-  if (payload.email != null && (typeof payload.email !== 'string' || (payload.email.trim() !== '' && !email))) {
-    throw new HttpError(400, 'A valid email is required when provided');
-  }
+  const email = parseOptionalEmail(payload.email);
   const profile = parseProfile(payload);
   const { isAdmin, editorFor } = parseFlags(payload);
   const associated = [...new Set([...profile.associated_centers, ...editorFor])];
@@ -138,10 +153,7 @@ export async function adminUpdate(ctx: Ctx): Promise<Response> {
   const profile = parseProfile(payload);
   const { isAdmin, editorFor } = parseFlags(payload);
   const associated = [...new Set([...profile.associated_centers, ...editorFor])];
-  const email = payload.email === undefined ? current.email : normalizeEmail(payload.email);
-  if (payload.email != null && (typeof payload.email !== 'string' || (payload.email.trim() !== '' && !email))) {
-    throw new HttpError(400, 'A valid email is required when provided');
-  }
+  const email = payload.email === undefined ? current.email : parseOptionalEmail(payload.email);
   if (payload.revoke_sessions !== undefined && typeof payload.revoke_sessions !== 'boolean') throw new HttpError(400, 'revoke_sessions must be a boolean');
   validateManagedUser(profile.name, email, isAdmin, editorFor, associated);
   if (ctx.principal && !ctx.principal.isAdmin && (current.is_admin || isAdmin)) throw new HttpError(403, 'Editors cannot manage administrators');
@@ -187,20 +199,15 @@ export async function adminSetApproval(ctx: Ctx): Promise<Response> {
 
 export async function adminList(ctx: Ctx): Promise<Response> {
   const principal = ctx.principal;
-  const reviewCheck = !principal?.review ? '' : `AND manager.is_admin = 0 AND manager.email = ?
-    AND json_array_length(COALESCE(manager.associated_centers, '[]')) = 1
-    AND json_extract(manager.associated_centers, '$[0]') = ?
-    AND json_array_length(COALESCE(manager.editor_for, '[]')) = 1
-    AND json_extract(manager.editor_for, '$[0]') = ?`;
+  const review = principal ? reviewManagerClause(principal) : { sql: '', args: [] };
   const { rows } = principal
     ? await query(ctx.env, `${USER_SELECT} WHERE EXISTS (
         SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
           AND manager.email IS NOT NULL AND (manager.is_admin = 1 OR EXISTS (
             SELECT 1 FROM json_each(COALESCE(manager.editor_for, '[]')) allowed,
               json_each(COALESCE(u.associated_centers, '[]')) member WHERE allowed.value = member.value
-          )) ${reviewCheck}
-      ) ORDER BY u.email`, [principal.id, principal.sessionVersion,
-        ...(principal.review ? [principal.review.email, principal.review.centerId, principal.review.centerId] : [])])
+          )) ${review.sql}
+      ) ORDER BY u.email`, [principal.id, principal.sessionVersion, ...review.args])
     : await query(ctx.env, `${USER_SELECT} ORDER BY u.email`);
   if (principal && rows.length === 0) throw new HttpError(403, 'Management authorization changed');
   return json(200, { users: rows.map((row) => managedUser(row as unknown as UserRow)) });
@@ -230,4 +237,163 @@ export async function adminDelete(ctx: Ctx): Promise<Response> {
   if (!email) throw new HttpError(400, 'A valid email is required');
   const found = await query(ctx.env, 'SELECT id FROM users WHERE email = ?', [email]);
   return found.rows.length === 0 ? json(200, { ok: true, deleted: 0 }) : deleteUser(ctx, String(found.rows[0].id));
+}
+
+const MAX_MERGE_SOURCES = 50;
+
+export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
+  const payload = await readJson(ctx.request);
+  const rawTargetId = payload.target_user_id ?? payload.targetUserId;
+  const targetId = typeof rawTargetId === 'string' ? rawTargetId.trim() : '';
+  if (!targetId) throw new HttpError(400, 'target_user_id is required');
+
+  const rawSources = payload.source_user_ids ?? payload.sourceUserIds;
+  if (!Array.isArray(rawSources)) {
+    throw new HttpError(400, `source_user_ids must be a non-empty array of 1-${MAX_MERGE_SOURCES} user IDs`);
+  }
+  const sourceIds: string[] = [];
+  const seenSources = new Set<string>();
+  for (const entry of rawSources) {
+    if (typeof entry !== 'string' || !entry.trim()) {
+      throw new HttpError(400, `source_user_ids must be a non-empty array of 1-${MAX_MERGE_SOURCES} user IDs`);
+    }
+    const id = entry.trim();
+    if (!seenSources.has(id)) {
+      seenSources.add(id);
+      sourceIds.push(id);
+    }
+  }
+  if (sourceIds.length === 0 || sourceIds.length > MAX_MERGE_SOURCES) {
+    throw new HttpError(400, `source_user_ids must be a non-empty array of 1-${MAX_MERGE_SOURCES} user IDs`);
+  }
+  if (seenSources.has(targetId)) {
+    throw new HttpError(400, 'Target user cannot be in source_user_ids');
+  }
+
+  const target = await loadUser(ctx, targetId);
+  if (!target) throw new HttpError(404, 'Target user not found');
+
+  const sources: NonNullable<Awaited<ReturnType<typeof loadUser>>>[] = [];
+  for (const id of sourceIds) {
+    const found = await loadUser(ctx, id);
+    if (!found) throw new HttpError(404, 'One or more source users were not found');
+    sources.push(found);
+  }
+
+  if (ctx.principal?.review && sourceIds.includes(ctx.principal.id)) {
+    throw new HttpError(403, 'Review accounts cannot delete themselves');
+  }
+  if (ctx.principal && !ctx.principal.isAdmin) {
+    if (target.is_admin || sources.some((s) => s.is_admin)) {
+      throw new HttpError(403, 'Editors cannot manage administrators');
+    }
+    const allowedCenters = ctx.principal.editorFor;
+    const canManage = (u: { associated_centers: number[] }) =>
+      u.associated_centers.length > 0 && u.associated_centers.every((c) => allowedCenters.includes(c));
+    if (!canManage(target) || !sources.every(canManage)) {
+      throw new HttpError(403, 'You cannot manage one or more selected users');
+    }
+  }
+
+  for (const s of sources) {
+    if (s.is_admin && (ctx.actor === s.email || ctx.principal?.id === s.id)) {
+      throw new HttpError(409, 'You cannot delete your own administrator account');
+    }
+  }
+  const sourceAdminCount = sources.filter((s) => s.is_admin).length;
+  if (sourceAdminCount > 0) {
+    const { rows } = await query(ctx.env, 'SELECT COUNT(*) AS n FROM users WHERE is_admin = 1');
+    if (Number(rows[0].n) - sourceAdminCount < 1) {
+      throw new HttpError(409, 'Cannot delete the last administrator');
+    }
+  }
+
+  const mergedCenters = [...new Set([...target.associated_centers, ...sources.flatMap((s) => s.associated_centers)])];
+  const addedCenterIds = mergedCenters.filter((id) => !target.associated_centers.includes(id));
+  if (addedCenterIds.length > 0) {
+    await assertCentersExist(ctx.env, mergedCenters);
+  }
+
+  const allUserIds = [targetId, ...sourceIds];
+  const allPlaceholders = allUserIds.map(() => '?').join(',');
+  const sourcePlaceholders = sourceIds.map(() => '?').join(',');
+  const guardClauses: string[] = [];
+  const guardArgs: Array<string | number | null> = [];
+
+  if (ctx.principal) {
+    if (ctx.principal.isAdmin) {
+      guardClauses.push(
+        'EXISTS (SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ? AND manager.is_admin = 1)',
+      );
+      guardArgs.push(ctx.principal.id, ctx.principal.sessionVersion);
+      guardClauses.push(
+        `(SELECT COUNT(*) FROM users WHERE id IN (${allPlaceholders})) = ?`,
+      );
+      guardArgs.push(...allUserIds, allUserIds.length);
+    } else {
+      const review = reviewManagerClause(ctx.principal);
+      guardClauses.push(
+        `EXISTS (SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
+          AND manager.email IS NOT NULL AND json_array_length(COALESCE(manager.editor_for, '[]')) > 0
+          ${review.sql}
+          AND (SELECT COUNT(*) FROM users target_u WHERE target_u.id IN (${allPlaceholders})
+            AND ${editorTargetCheckSql('target_u')}) = ?)`,
+      );
+      guardArgs.push(
+        ctx.principal.id,
+        ctx.principal.sessionVersion,
+        ...review.args,
+        ...allUserIds,
+        allUserIds.length,
+      );
+    }
+  } else {
+    guardClauses.push(`(SELECT COUNT(*) FROM users WHERE id IN (${allPlaceholders})) = ?`);
+    guardArgs.push(...allUserIds, allUserIds.length);
+  }
+
+  if (sourceAdminCount > 0) {
+    guardClauses.push(
+      `(SELECT COUNT(*) FROM users WHERE is_admin = 1 AND id NOT IN (${sourcePlaceholders})) >= 1`,
+    );
+    guardArgs.push(...sourceIds);
+    if (ctx.principal?.id) {
+      guardClauses.push(`NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_admin = 1 AND id IN (${sourcePlaceholders}))`);
+      guardArgs.push(ctx.principal.id, ...sourceIds);
+    }
+  }
+
+  const now = new Date().toISOString();
+  const statements: Array<{ sql: string; args?: Array<string | number | null> }> = [
+    { sql: 'CREATE TEMP TABLE saicommons_merge_guard (allowed INTEGER CONSTRAINT SAI_MANAGER_AUTH CHECK (allowed = 1))' },
+    { sql: `INSERT INTO saicommons_merge_guard SELECT CASE WHEN ${guardClauses.join(' AND ')} THEN 1 ELSE 0 END`, args: guardArgs },
+  ];
+
+  // CRITICAL TRIGGER ORDER: delete source users before expanding target.associated_centers
+  // so users_integrity_update does not raise SAI_NAME_CONFLICT against a row being deleted.
+  for (const source of sources) {
+    statements.push({ sql: 'DELETE FROM users WHERE id = ?', args: [source.id] });
+  }
+  for (const source of sources) {
+    if (source.email) {
+      statements.push({ sql: 'DELETE FROM otp_codes WHERE email = ?', args: [source.email] });
+    }
+  }
+  if (addedCenterIds.length > 0) {
+    statements.push({
+      sql: 'UPDATE users SET associated_centers = ?, updated_at = ? WHERE id = ?',
+      args: [JSON.stringify(mergedCenters), now, targetId],
+    });
+  }
+  statements.push({ sql: 'DROP TABLE saicommons_merge_guard' });
+
+  await transaction(ctx.env, statements);
+
+  const updatedTarget = await loadUser(ctx, targetId);
+  return json(200, {
+    ok: true,
+    user: updatedTarget,
+    merged_count: sourceIds.length,
+    added_center_ids: addedCenterIds,
+  });
 }

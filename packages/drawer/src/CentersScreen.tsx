@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, Platform, ScrollView, Text, View } from 'react-native';
+import { FlatList, Pressable, Platform, Text, View } from 'react-native';
 import { ApiError, api, type Center, type User } from './api';
 import { ColorPicker } from './ColorPicker';
 import { usersWithEmail } from './userFilters';
-import { AddButton, Badge, Button, Check, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, RowActions, confirmAction, useManagementTheme } from './managementUi';
+import { AddButton, Badge, Button, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 
 const DEFAULT_COLOR = '#1e40af';

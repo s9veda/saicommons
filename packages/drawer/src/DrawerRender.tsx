@@ -384,8 +384,17 @@ export function renderSendFeedbackSection(
   expanded?: boolean,
   onSubmit?: (feedback: string, email: string, category: FeedbackCategory, captchaAnswer: number) => Promise<void>,
   busy = false,
+  signedOut = false,
 ) {
-  const sectionStyle = { backgroundColor: colors.surface, borderRadius: 8, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.border, marginTop: 12 };
+  const sectionStyle = {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginTop: signedOut ? 0 : 12,
+    marginBottom: signedOut ? 12 : 0,
+  };
   const headerStyle: ViewStyle = { minHeight: expanded ? 44 : 54, paddingVertical: expanded ? 0 : 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 };
 
   return (
