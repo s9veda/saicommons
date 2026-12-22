@@ -17,8 +17,9 @@ additional details.
 | `POST /v1/review-login` | `email`, `password` | When explicitly configured for the client, returns a scoped review user and token |
 | `POST /v1/verify-otp` | `email`, `otp_code` (6 digits) | `{"user": {...}, "token": "..."}`; 403 with no token while the user is `pending` or `rejected`; 409 for signup with an existing email |
 | `GET /v1/session` | `Authorization: Bearer <token>` | `{"user": {...}, "authentication": "otp" \| "name" \| "review" \| null, "verified_email": string \| null}` |
+| `POST /v1/logout` | client key, optional bearer | Clears cross-domain SSO cookies and returns `{"ok":true}`; bearer tokens remain valid until expiry, user deletion, or session-version revocation |
 
-`register` and `login` return the same generic `{"ok":true,"message":...}` whether or not the account exists, so they do not reveal registered emails. Registering an existing email sends a code; after successful verification the API returns `Email already exists, sign in instead` without issuing a session or overwriting the stored profile or centers. Sign-in remains subject to the account's approval status and permissions. Failure to send a register email returns 503; sign-in delivery failures are logged but still return the generic response to preserve account privacy. There is no logout endpoint: clients discard their tokens; deleting a user or incrementing their session version revokes them.
+`register` and `login` return the same generic `{"ok":true,"message":...}` whether or not the account exists, so they do not reveal registered emails. Registering an existing email sends a code; after successful verification the API returns `Email already exists, sign in instead` without issuing a session or overwriting the stored profile or centers. Sign-in remains subject to the account's approval status and permissions. Failure to send a register email returns 503; sign-in delivery failures are logged but still return the generic response to preserve account privacy. Clients discard bearer tokens on sign-out; deleting a user or incrementing their session version revokes them.
 
 User objects: `id`, `email` (nullable), `name`, `gender`, `associated_centers`, `editor_for`, `is_admin`, `approval_status` (`approved`, `pending` or `rejected`), and a derived `role`. Admin user lists also include `approved_by` and `approved_at`. Self-registration creates a viewer and rejects role fields and pair names.
 
@@ -63,6 +64,7 @@ Modeled on saisongs' `centers` (name unique case-insensitively, `badge_text_colo
 | `GET /v1/admin/users` | - | All users for admins; overlapping users for editors |
 | `POST /v1/admin/users` / `PUT /v1/admin/users/:id` / `DELETE /v1/admin/users/:id` | User fields; email may be edited and `revoke_sessions` requests revocation on update | Editors may create users only in their centers and edit/delete non-admin users whose memberships are entirely within those centers |
 | `POST /v1/admin/users/:id/approval` | `{"status":"approved"}` or `{"status":"rejected"}` | Approves or rejects a user; rejection revokes existing sessions |
+| `POST /v1/admin/users/merge` | `{"target_user_id": string, "source_user_ids": string[]}` (1-50 sources) | Deletes source users, adds their centers to the target, clears OTP codes for deleted source emails, and returns `{ok, user, merged_count, added_center_ids}` in one transaction; same permission scope as user editing, and the last administrator cannot be removed |
 | `POST /v1/admin/users/delete` | `{email}` | Removes the user and their center links |
 
 **Management authorization** is either `X-Admin-Key` (`ADMIN_API_KEY`, server-to-server) or a client key plus an OTP-authenticated bearer token of an administrator or editor. A configured review token also permits scoped editor access to its demo center. Center management and import remain admin-only. Import cannot remove an existing admin's role; use user editing for that.
@@ -85,13 +87,22 @@ associate users and pairs with several.
 
 ## Admin app and shared drawer
 
-The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with native projects in `src/ios/` and `src/android/`. It accepts approved users' email OTP sign-in and, when configured, scoped app-store review sign-in. The profile drawer displays management actions only for administrators and center editors; the signed-in home screen is a welcome message. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `sessionStorage`; native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
+The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with generated native projects in `src/ios/` and `src/android/`. It accepts approved users' email OTP sign-in and, when configured, scoped app-store review sign-in. The profile drawer displays management actions only for administrators and center editors, and feedback actions for administrators; the signed-in home screen is a welcome message. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `localStorage` (legacy `sessionStorage` tokens migrate on load); native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
 
 The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts on web, iOS, and Android. Hosts configure its API, session, theme, and optional management and content; its default authentication and management use the Sai Commons API. See the [drawer README](../packages/drawer/README.md) for packaging, peer dependencies, and adapting other user models. It is not automatically published or integrated into sibling apps.
 
+### Feedback
+
+| Endpoint | Auth | Notes |
+|---|---|---|
+| `POST /v1/feedback` | client key | Body: `feedback` (required, max 5000 chars), optional `category` (`bug`, `feature`, `improvement`, `question`, `other`; default `other`), optional `email`, optional `url` and `userAgent`; stores requester URL/IP/user agent and returns 201 `{ok, id, message}` |
+| `GET /v1/feedback` | admin | Filters `status` (`new`, `in-progress`, `resolved`, `closed`) and `category`; supports `limit` (1-500, default 100) and `offset`; returns `{total, feedback, pagination}` |
+| `PATCH` or `PUT /v1/feedback/:id` | admin | Updates `status` and/or `admin_notes`; records `updated_by`; returns `{ok, message}` |
+| `DELETE /v1/feedback/:id` | admin | Deletes one feedback item |
+
 ## Data (Turso)
 
-See [database/schema.sql](../database/schema.sql): `centers`, `users` (center memberships and editor permissions in JSON arrays `associated_centers` and `editor_for`), `otp_codes` (one active code per email, pending registration profile, attempts), and `otp_request_log` (throttling). The code checks center and user references itself. Center IDs are numeric in API responses and arrays, and stored as decimal text in `centers.id`. The schema initializes new databases; it does not upgrade existing tables.
+See [database/schema.sql](../database/schema.sql): `centers`, `users` (center memberships and editor permissions in JSON arrays `associated_centers` and `editor_for`), `otp_codes` (one active code per email, pending registration profile, attempts), `otp_request_log` (throttling), and `feedback` (submitted feedback, status, and admin notes). The code checks center and user references itself. Center IDs are numeric in API responses and arrays, and stored as decimal text in `centers.id`. The schema initializes new databases; it does not upgrade existing tables.
 
 ### Upgrade and preflight
 

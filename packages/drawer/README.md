@@ -7,23 +7,38 @@ platforms. It is not a standalone React DOM, Swift, or Kotlin component.
 ## Installation
 
 The package is local to this repository; it is not automatically published to
-npm. To consume a snapshot from another app, create a tarball from this
-repository and install that tarball in the host app:
+npm. Host apps consume a packed snapshot tarball, not this source directory.
+For example, `saibhajanstudio` vendors the tarball in
+`src/vendor/saicommons-drawer-0.1.3.tgz`.
+
+To pack the current version from the saicommons repository root:
 
 ```bash
-# From the saicommons repository root
-npm pack --workspace @saicommons/drawer
+npm run typecheck:drawer
+node --test packages/drawer/src/*.test.mjs
+npm pack --workspace @saicommons/drawer --pack-destination /tmp
+```
+
+`npm pack` uses the version in `packages/drawer/package.json` (currently
+`0.1.3`). Copy the new tarball into the host app (for example
+`src/vendor/saicommons-drawer-0.1.3.tgz`), then reinstall it in the host:
+
+```bash
 # From the host app's package directory
-npm install /absolute/path/to/saicommons-drawer-0.1.0.tgz
+npm install /absolute/path/to/saicommons-drawer-0.1.3.tgz
+# Or, if the host already pins a file: dependency to the vendored tarball:
+npm install
 npx expo install expo-secure-store expo-status-bar react-native-safe-area-context react-native-svg
 npm install lucide-react-native
 ```
 
-Repack and update the host dependency when the drawer changes. Installing a
-local directory instead of a tarball may require Metro workspace/watch-folder
-configuration. Avoid bundling a second React copy: the package's dependencies
-are peers supplied by the host. For native apps, rebuild after adding native
-dependencies. Expo web hosts also need `react-dom` and `react-native-web`.
+Update the host package path and lockfile integrity when the version changes.
+Never edit `node_modules/@saicommons/drawer` in a host app; that copy is
+generated and will be overwritten. Installing a local directory instead of a
+tarball may require Metro workspace/watch-folder configuration. Avoid bundling
+a second React copy: the package's dependencies are peers supplied by the host.
+For native apps, rebuild after adding native dependencies. Expo web hosts also
+need `react-dom` and `react-native-web`.
 
 ## Peer Dependencies
 
@@ -133,13 +148,20 @@ disabled by default; the API must also be configured with a scoped review
 account. See the repository README for setup and security requirements.
 
 Set `enableManagement` to expose center and user management to administrators
-and scoped user management to center editors.
-The drawer opens the reusable management screens and uses the configured API
-and session for CRUD requests. The server must enforce management
-permissions; hiding buttons is not authorization. Pass `onManagementChanged`
-to refresh the host app's own data after a change. Without this option,
+and scoped user management to center editors; administrators also get the
+Feedback management screen. The drawer opens the reusable management screens
+and uses the configured API and session for CRUD requests. The server must
+enforce management permissions; hiding buttons is not authorization. Pass
+`onManagementChanged` to refresh the host app's own data after a change.
+Pass `onMergeUsers` to migrate host-specific records that reference deleted
+user IDs when users are merged in the Users screen. Without this option,
 management remains hidden. Non-admin profiles show their associated and editor
 centers, resolving their names through the configured API.
+
+Signed-in users can send feedback from the drawer. `feedbackUrl` sets the URL
+recorded with each submission (defaults to the current web page or
+`app://<client>` on native). `sections` and `SectionOrder` let hosts add custom
+drawer sections (use order >= 11 for external apps).
 
 The built-in login and management screens use the Sai Commons API and `User`
 shape. For a host with different authentication or user fields, use
@@ -255,14 +277,17 @@ function Example() {
 
 ### Main Components
 - `ProfileButton` - Circular button to open the drawer
-- `ProfileDrawer` - Main drawer component with auth flow
+- `ProfileDrawer` - Main drawer component with auth, account, feedback, and management flow
 - `LoginScreen` - Standalone login screen component
-- `CentersScreen`, `UsersScreen` - Management screens for hosts with their own navigation
+- `CentersScreen`, `UsersScreen`, `FeedbackScreen` - Management screens for hosts with their own navigation
 
-### Theme
+### Theme and Layout
+- `DrawerThemeProvider`, `useDrawerTheme` - Theme context and hook
 - `defaultTheme` - Default color theme
 - `createTheme(partialTheme)` - Create custom theme
 - `DrawerTheme` - Theme type
+- `createStyles`, `createColors` - Shared style and color helpers
+- `getDrawerStyles` - Drawer style factory
 
 ### UI Components
 - `Button` - Themed button component
@@ -271,24 +296,39 @@ function Example() {
 - `ManagementHeader` - Section header with add button
 - `ManagementSearch` - Search input
 - `ErrorText` - Error message display
-- `ConfirmDialog` - Confirmation modal
 - `MultiSelectDropdown` - Reusable multi-select modal dropdown (`MultiSelectDropdownProps`, `MultiSelectOption`)
+- `AlphabetIndex`, `alphabetIndexStyles`, `useAlphabetJump`, `buildLetterStartMap`, `compareNames`, `findJumpIndexForLetter`, `indexLetter`, `pickLetterAtOffset`, `INDEX_LETTERS`, `INDEX_MIN_ITEMS` - A-Z index and name sorting helpers
+- `DrawerLanguageProvider`, `useDrawerTranslation`, `LanguageSelector`, `useLanguagePreference`, `SUPPORTED_LOCALES`, `LOCALE_NAMES`, `isLocale`, `resolveDeviceLocale`, `translate`, `createTranslator` - Language and translation helpers
+- `renderDefaultHeader`, `renderDefaultAccessSection`, `renderSignOutButton`, `renderErrorText`, `renderUserIdentity` - Optional drawer section renderers
+- `hexToRgb`, `rgbToHex` - Color helpers
 
 ### API
-- `loadToken()` - Load auth token from storage
-- `setToken(token)` - Save/clear auth token
-- `getToken()` - Get current token
-- `configureApi(config)` - Configure API client
+- `configureApi(config)` - Configure API client (`baseUrl`, `apiKey`)
+- `loadToken()`, `setToken(token)`, `getToken()` - Auth token storage (`localStorage` on web with legacy `sessionStorage` migration; SecureStore on native)
 - `login(email)` - Request an email code; returns a generic `LoginRequestResult`
+- `register(email, name, associatedCenters)` - Request a registration code for one center
 - `verifyOtp(email, code)` - Verify OTP; returns a `LoginResult` with user and token
+- `reviewLogin(email, password)` - Scoped app-store review sign-in
 - `getSession()` - Get current session
+- `logout()` - Request SSO cookie cleanup and clear local state
+- `getSsoPresenceMarker()`, `readSsoPresenceMarker()`, `saveNativeSsoToken()`, `getNativeSsoToken()`, `clearNativeSsoSession()`, `getSharedIosSsoToken()`, `subscribeWebSsoSync()`, `subscribeSsoSync()` - Cross-app single sign-on helpers
+- `api` - Configured API client with centers, users, merge, approval, and feedback methods
+- `ApiError` - API error type
 
 ### Types
-- `User` - Base user interface (extensible)
+- `User`, `BaseUser` - User shape (extensible)
 - `AuthConfig` - Authentication configuration
-- `ProfileButtonProps` - ProfileButton props
-- `ProfileDrawerProps` - ProfileDrawer props
-- `LoginScreenProps` - LoginScreen props
+- `ProfileButtonProps`, `ProfileDrawerProps`, `LoginScreenProps` - Component props
+- `DrawerSection`, `DrawerSectionContext`, `SectionOrder` - Custom drawer sections
+- `Center`, `UserInput`, `FeedbackCategory`, `FeedbackStatus`, `FeedbackItem`, `LoginResult`, `LoginRequestResult`, `MergeUsersResult`, `RequestConfig` - API data types
+
+## Dialog and overlay behavior
+
+All dialogs are centered overlays on phones and web, except positioned context
+menus that open at the pointer. A dialog opened from inside another dialog uses
+a smaller width and height (for example, pickers use max width 420 and max
+height 75%). `MultiSelectDropdown` follows the same centered, smaller
+secondary-dialog sizing. Keep this behavior when adding new overlays.
 
 ## Platform Support
 

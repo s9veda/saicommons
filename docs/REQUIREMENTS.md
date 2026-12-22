@@ -6,7 +6,8 @@ Shared identity, center registry, user/approval management, and reusable profile
 2. **Cross-App Single Sign-On** — shared login state across `saicommons`, `saibhajanstudio`, and `saimantrajapam` on `.s9veda.org` web origins (SSO cookie), iOS (shared Keychain access group), and Android (shared ContentProvider).
 3. **Registration Approval Workflow** — self-registered email users start as `pending` until approved by an administrator or center editor; rejection revokes existing sessions.
 4. **Centers** — create, edit, and delete centers with unique case-insensitive names, swatch colors (`badge_text_color`), and center editor assignments.
-5. **User & Editor Management** — role-based user CRUD (`admin`, center `editor`, `viewer`), bulk JSON user import, email-less uniqueness guarantees per center, and A–Z index browsing.
-6. **Shared Profile Drawer (`@saicommons/drawer`)** — drop-in Expo component library for sign-in, sign-up, account details, center/user management, and multi-language UI across sibling apps.
-7. **Security & Rate Limiting** — per-client `API_KEYS`, strict `ALLOWED_ORIGINS` CORS allowlist, atomic per-email and per-IP OTP throttling (`Retry-After`), and HMAC-hashed OTP storage.
-8. **Platforms & Hosting** — iOS, Android, and web Admin app from one Expo codebase; both web (`saicommons.s9veda.org`) and API (`saicommons-api`) are served by Cloudflare Workers backed by Turso.
+5. **User & Editor Management** — role-based user CRUD (`admin`, center `editor`, `viewer`), bulk JSON user import, duplicate-user merge with optional host migration hook, email-less uniqueness guarantees per center, and A–Z index browsing.
+6. **Feedback** — signed-in apps can submit bug, feature, improvement, or question feedback; administrators can filter, annotate, update status, and delete feedback in the drawer or admin API.
+7. **Shared Profile Drawer (`@saicommons/drawer`)** — drop-in Expo component library for sign-in, sign-up, account details, feedback, center/user/feedback management, and multi-language UI across sibling apps.
+8. **Security & Rate Limiting** — per-client `API_KEYS`, strict `ALLOWED_ORIGINS` CORS allowlist, atomic per-email and per-IP OTP throttling (`Retry-After`), and HMAC-hashed OTP storage.
+9. **Platforms & Hosting** — iOS, Android, and web Admin app from one Expo codebase; both web (`saicommons.s9veda.org`) and API (`saicommons-api`) are served by Cloudflare Workers backed by Turso.

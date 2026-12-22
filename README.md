@@ -12,10 +12,10 @@ sent through Brevo. The Expo Admin app runs on web, iOS, and Android.
 - `src/api/`: Worker and Wrangler configuration.
 - `database/`: database initialization SQL.
 - `src/web/`: shared Admin app UI; `src/index.ts` is its Expo entry point.
-- `src/ios/`, `src/android/`: native Admin app projects.
-- `packages/drawer/`: shared profile, sign-in, and management components.
+- `src/ios/`, `src/android/`: generated native projects (Continuous Native Generation; gitignored).
+- `packages/drawer/`: shared profile, sign-in, feedback, and management components.
 - `scripts/`: launch, build, and deployment scripts.
-- `tests/`: API smoke test.
+- `tests/`: API, database preflight, feedback, merge, and smoke tests.
 
 ## Local setup
 
@@ -28,7 +28,7 @@ From the repository root:
 ```sh
 npm install
 npm install --prefix src
-cp env/.dev.vars.example env/.dev.vars
+cp env/.env.vars.example env/.dev.vars
 ```
 
 Edit `env/.dev.vars` with the Turso URL/token, a session secret, an admin
@@ -87,7 +87,7 @@ an app.
 ## Environment variables
 
 The local API launch script loads `env/.dev.vars` (copied from
-`env/.dev.vars.example`) using Wrangler's `--env-file`; Wrangler expands `$VAR` and
+`env/.env.vars.example`) using Wrangler's `--env-file`; Wrangler expands `$VAR` and
 `${VAR}` references in this file. For deployment, `scripts/deploy-api.sh` reads the
 `env/.prod.vars` and uploads its entries as Worker secrets. Never
 commit actual secrets.
@@ -292,9 +292,9 @@ The admin icon source is `src/web/assets/admin-icon-source.png`. Expo CNG genera
 
 If Java is not on your path on macOS, Android Studio's bundled JDK can be used with `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` before running the Android command.
 
-The profile button opens the sign-in form or, when signed in, account and center access details. Administrators can manage centers and users from the drawer; editors can manage users within their editor centers. The web app stores its token in browser session storage; native apps use Expo SecureStore (Keychain/Keystore). Sign out deletes the local token; managers can also revoke a user's sessions when editing the user.
+The profile button opens the sign-in form or, when signed in, account and center access details. Administrators can manage centers, users, and feedback from the drawer; editors can manage users within their editor centers. The web app stores its token in browser local storage (legacy sessionStorage tokens migrate on load); native apps use Expo SecureStore (Keychain/Keystore). Sign out deletes the local token; managers can also revoke a user's sessions when editing the user.
 
-For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in `env/.prod.vars` or with `wrangler secret put`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `env/.dev.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
+For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in `env/.prod.vars` or with `wrangler secret put`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `env/.env.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
 
 For example, to update an individual secret without deploying, run
 `npx wrangler secret put SESSION_SECRET --config src/api/wrangler.jsonc`
