@@ -58,7 +58,6 @@ export interface MultiSelectDropdownProps<T = string> {
 }
 
 function createDropdownStyles(colors: DrawerTheme) {
-  const isWeb = Platform.OS === 'web';
   return StyleSheet.create({
     trigger: {
       flexDirection: 'row',
@@ -94,21 +93,18 @@ function createDropdownStyles(colors: DrawerTheme) {
       flex: 1,
       backgroundColor: 'rgba(16,29,23,0.48)',
       alignItems: 'center',
-      justifyContent: isWeb ? 'center' : 'flex-end',
-      padding: isWeb ? 16 : 0,
+      justifyContent: 'center',
+      padding: 24,
     },
     dialog: {
       backgroundColor: colors.bg,
-      borderTopLeftRadius: 16,
-      borderTopRightRadius: 16,
-      borderBottomLeftRadius: isWeb ? 16 : 0,
-      borderBottomRightRadius: isWeb ? 16 : 0,
+      borderRadius: 16,
       paddingHorizontal: 20,
       paddingTop: 20,
-      paddingBottom: isWeb ? 20 : 26,
+      paddingBottom: 20,
       width: '100%',
-      maxWidth: 520,
-      maxHeight: '85%',
+      maxWidth: 420,
+      maxHeight: '75%',
       shadowColor: '#000000',
       shadowOffset: { width: 0, height: 8 },
       shadowOpacity: 0.16,
@@ -395,7 +391,7 @@ export function MultiSelectDropdown<T = string>({
       </Pressable>
 
       <Modal
-        animationType={Platform.OS === 'web' ? 'fade' : 'slide'}
+        animationType="fade"
         onRequestClose={closeModal}
         transparent
         visible={modalVisible}

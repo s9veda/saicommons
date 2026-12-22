@@ -322,10 +322,50 @@ export function subscribeSsoSync(onSync: () => void): () => void {
   return () => subscription.remove();
 }
 
+/** Read the web auth token from localStorage, migrating a legacy sessionStorage token. */
+function readWebToken(): string | null {
+  if (typeof localStorage !== 'undefined') {
+    const stored = localStorage.getItem('token');
+    if (stored) return stored;
+  }
+  if (typeof sessionStorage !== 'undefined') {
+    const legacy = sessionStorage.getItem('token');
+    if (legacy) {
+      try {
+        localStorage.setItem('token', legacy);
+      } catch {
+        // Keep the legacy token if persistent storage is blocked.
+      }
+      try {
+        sessionStorage.removeItem('token');
+      } catch {
+        // Ignore restricted sessionStorage environments.
+      }
+      return legacy;
+    }
+  }
+  return null;
+}
+
+/** Save or clear the web auth token in localStorage. */
+function writeWebToken(token: string | null): void {
+  if (typeof localStorage !== 'undefined') {
+    if (token) localStorage.setItem('token', token);
+    else localStorage.removeItem('token');
+  }
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      sessionStorage.removeItem('token');
+    } catch {
+      // Ignore restricted sessionStorage environments.
+    }
+  }
+}
+
 /** Load token from secure storage */
 export async function loadToken(): Promise<string | null> {
   memoryToken = Platform.OS === 'web'
-    ? sessionStorage.getItem('token')
+    ? readWebToken()
     : await SecureStore.getItemAsync(TOKEN_KEY);
   return memoryToken;
 }
@@ -333,8 +373,7 @@ export async function loadToken(): Promise<string | null> {
 /** Save or clear token */
 export async function setToken(token: string | null): Promise<void> {
   if (Platform.OS === 'web') {
-    if (token) sessionStorage.setItem('token', token);
-    else sessionStorage.removeItem('token');
+    writeWebToken(token);
   } else if (token) {
     await SecureStore.setItemAsync(TOKEN_KEY, token);
   } else {

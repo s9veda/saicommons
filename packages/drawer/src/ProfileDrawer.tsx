@@ -81,9 +81,14 @@ export function ProfileDrawer({
 
   function close() {
     if (busy) return;
-    Animated.timing(progress, { toValue: 0, duration: 190, useNativeDriver: Platform.OS !== 'web' }).start(({ finished }) => {
-      if (finished) onClose();
-    });
+    let closed = false;
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      onClose();
+    };
+    Animated.timing(progress, { toValue: 0, duration: 190, useNativeDriver: Platform.OS !== 'web' }).start(finish);
+    setTimeout(finish, 260);
   }
 
   async function signOut() {
