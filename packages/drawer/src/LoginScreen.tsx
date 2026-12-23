@@ -242,7 +242,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
                                     {selectedCenter.badge_text_color ? (
                                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selectedCenter.badge_text_color }} />
                                     ) : null}
-                                    <Text numberOfLines={1} style={{ color: selectedCenter.badge_text_color || theme.text, fontSize: 14, fontWeight: '600', flex: 1 }}>
+                                    <Text numberOfLines={1} style={{ color: selectedCenter.badge_text_color || theme.text, fontSize: 14, fontWeight: '400', flex: 1 }}>
                                       {selectedCenter.name}
                                     </Text>
                                   </View>
@@ -261,7 +261,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
                                       {center.badge_text_color ? (
                                         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: center.badge_text_color }} />
                                       ) : null}
-                                      <Text style={{ color: center.badge_text_color || (centerId === center.id ? theme.primary : theme.text), fontSize: 14, fontWeight: centerId === center.id ? '700' : '600' }}>{center.name}</Text>
+                                      <Text style={{ color: center.badge_text_color || (centerId === center.id ? theme.primary : theme.text), fontSize: 14, fontWeight: '400' }}>{center.name}</Text>
                                     </Pressable>
                                   ))}
                                 </ScrollView>

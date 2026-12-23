@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check as CheckIcon, Pencil, Trash2, X } from 'lucide-react-native';
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useDrawerTheme } from './Context';
 import { createStyles } from './ui';
 import { useDrawerTranslation } from './LanguageContext';
@@ -13,33 +13,64 @@ export { ErrorText } from './ErrorText';
 export { ManagementHeader } from './ManagementHeader';
 export { ManagementSearch } from './ManagementSearch';
 
-export function useManagementTheme() {
-  const colors = useDrawerTheme();
-  const managementStyles = StyleSheet.create({
-    content: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16 },
-    row: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2, borderBottomWidth: 1, borderColor: colors.border },
-    rowCopy: { flex: 1, minWidth: 0, paddingVertical: 8 },
-    rowName: { color: colors.text, fontSize: 14, fontWeight: '600' },
-    rowMeta: { color: colors.muted, fontSize: 10, marginTop: 4 },
-    empty: { color: colors.muted, fontSize: 13, textAlign: 'center', padding: 28 },
-    formLabel: { color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1, marginTop: 12, marginBottom: 6 },
-  });
-  return { colors, managementStyles };
+export function isWideManagementLayout(width: number) {
+  return width >= 720;
 }
 
-export function Chip({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color?: string }) {
+export function useManagementTheme() {
+  const colors = useDrawerTheme();
+  const { width } = useWindowDimensions();
+  const isWideLayout = isWideManagementLayout(width);
+  const managementStyles = StyleSheet.create({
+    content: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16 },
+    row: {
+      paddingVertical: 6,
+      paddingHorizontal: 2,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      ...(isWideLayout ? { minHeight: 58, flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 6 } : null),
+    },
+    rowMain: { flex: 1, flexDirection: 'row' as const, alignItems: 'flex-start' as const, minWidth: 0 },
+    rowCopy: { flex: 1, minWidth: 0, paddingVertical: 8 },
+    rowName: { color: colors.text, fontSize: 14, fontWeight: '600' as const, lineHeight: 18 },
+    rowMeta: { color: colors.muted, fontSize: 10, marginTop: 1 },
+    empty: { color: colors.muted, fontSize: 13, textAlign: 'center' as const, padding: 28 },
+    formLabel: { color: colors.muted, fontSize: 10, fontWeight: '700' as const, letterSpacing: 1, marginTop: 12, marginBottom: 6 },
+  });
+  return { colors, managementStyles, isWideLayout };
+}
+
+export function Chip({ label, selected, onPress, color, variant }: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  color?: string;
+  variant?: 'solid' | 'outline';
+}) {
   const colors = useDrawerTheme();
   const styles = createStyles(colors);
   const chipStyle = color
-    ? {
-        borderColor: color,
-        backgroundColor: selected ? `${color}28` : `${color}12`,
-      }
-    : undefined;
-  const textColor = color || (selected ? colors.primary : colors.muted);
+    ? variant === 'solid'
+      ? { backgroundColor: lightenHex(color), borderColor: color }
+      : variant === 'outline'
+        ? { backgroundColor: '#FFFFFF', borderColor: color }
+        : {
+            backgroundColor: selected ? lightenHex(color) : '#FFFFFF',
+            borderColor: color,
+          }
+    : selected
+      ? { backgroundColor: '#ECECEC', borderColor: '#ECECEC' }
+      : { backgroundColor: '#FFFFFF' };
+  const textColor = color
+    ? variant === 'solid' || (variant !== 'outline' && selected)
+      ? colors.white
+      : color
+    : selected
+      ? colors.text
+      : colors.muted;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.chip, selected && styles.chipSelected, chipStyle]}>
-      <Text style={{ color: textColor, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: textColor, fontWeight: '400', fontSize: 12 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -64,35 +95,69 @@ export function RowActions({ name, onEdit, onDelete, onApprove, onReject }: {
   name: string; onEdit: () => void; onDelete: () => void; onApprove?: () => void; onReject?: () => void;
 }) {
   const colors = useDrawerTheme();
-  const styles = createStyles(colors);
+  const { width } = useWindowDimensions();
+  const isWideLayout = isWideManagementLayout(width);
+  const styles = createStyles(colors, !isWideLayout);
   const t = useDrawerTranslation();
+  const actionStyle = isWideLayout ? styles.rowAction : styles.rowActionCompact;
+  const mutedColor = isWideLayout ? colors.primary : colors.muted;
   return (
-    <View style={styles.rowActions}>
-      {onApprove && <Pressable accessibilityRole="button" accessibilityLabel={t('approveNamed', { name })} onPress={onApprove} style={styles.rowAction}>
-        <CheckIcon color={colors.primary} size={17} />
-        <Text style={styles.rowActionText}>{t('approve')}</Text>
+    <View style={isWideLayout ? styles.rowActions : styles.rowActionsCompact}>
+      {onApprove && <Pressable accessibilityRole="button" accessibilityLabel={t('approveNamed', { name })} onPress={onApprove} style={actionStyle}>
+        <CheckIcon color={mutedColor} size={17} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={styles.rowActionText}>{t('approve')}</Text> : null}
       </Pressable>}
-      {onReject && <Pressable accessibilityRole="button" accessibilityLabel={t('rejectNamed', { name })} onPress={onReject} style={styles.rowAction}>
-        <X color={colors.danger} size={17} />
-        <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('reject')}</Text>
+      {onReject && <Pressable accessibilityRole="button" accessibilityLabel={t('rejectNamed', { name })} onPress={onReject} style={actionStyle}>
+        <X color={colors.danger} size={17} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('reject')}</Text> : null}
       </Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel={t('editNamed', { name })} onPress={onEdit} style={styles.rowAction}>
-        <Pencil color={colors.primary} size={16} />
-        <Text style={styles.rowActionText}>{t('edit')}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('editNamed', { name })} onPress={onEdit} style={actionStyle}>
+        <Pencil color={mutedColor} size={16} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={styles.rowActionText}>{t('edit')}</Text> : null}
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('deleteNamed', { name })} onPress={onDelete} style={styles.rowAction}>
-        <Trash2 color={colors.danger} size={17} />
-        <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('delete')}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('deleteNamed', { name })} onPress={onDelete} style={actionStyle}>
+        <Trash2 color={colors.danger} size={17} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('delete')}</Text> : null}
       </Pressable>
     </View>
   );
 }
 
-export function Badge({ label, color }: { label: string; color?: string }) {
+function lightenHex(hex: string, amount = 0.3): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+  const channels = [1, 3, 5].map((offset) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16);
+    return Math.round(value + (255 - value) * amount).toString(16).padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
+export function Badge({ label, color, icon: Icon, variant }: {
+  label: string;
+  color?: string;
+  icon?: React.ComponentType<{ color?: string; size?: number }>;
+  variant?: 'solid' | 'outline';
+}) {
   const theme = useDrawerTheme();
   const styles = createStyles(theme);
-  const badgeColor = color || theme.primary;
-  return <Text style={[styles.badge, { color: badgeColor, borderColor: badgeColor, backgroundColor: `${badgeColor}20` }]}>{label}</Text>;
+  const rawColor = color || theme.primary;
+  if (variant === 'outline') {
+    return (
+      <Text style={[styles.badge, { color: rawColor, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: rawColor }]}>
+        {label}
+      </Text>
+    );
+  }
+  const badgeColor = lightenHex(rawColor);
+  if (Icon) {
+    return (
+      <View style={[styles.badge, styles.badgeWithIcon, { backgroundColor: badgeColor }]}>
+        <Text style={{ color: theme.white, fontSize: 10, lineHeight: 13, fontWeight: '400' }}>{label}</Text>
+        <Icon color={theme.white} size={10} />
+      </View>
+    );
+  }
+  return <Text style={[styles.badge, { color: theme.white, backgroundColor: badgeColor }]}>{label}</Text>;
 }
 
 export function FormModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

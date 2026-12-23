@@ -61,6 +61,15 @@ export function renderDefaultAccessSection(styles: any, colors: any, user: User,
   );
 }
 
+function lightenHex(hex: string, amount = 0.3): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+  const channels = [1, 3, 5].map((offset) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16);
+    return Math.round(value + (255 - value) * amount).toString(16).padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
+}
+
 export function renderCenterAccessSection(styles: any, colors: any, user: User, centerNames: Map<number, string>, loading: boolean, error: string, retry: () => void, t: Translate = english, centerColors?: ReadonlyMap<number, string>) {
   const names = (ids: number[]) => ids.length ? ids.map((id) => centerNames.get(id) ?? t('centerNumber', { id })).join(', ') : t('none');
   const renderCenterPills = (ids: number[]) => {
@@ -76,15 +85,14 @@ export function renderCenterAccessSection(styles: any, colors: any, user: User, 
             <Text
               key={id}
               style={{
-                fontSize: 11,
-                fontWeight: '700',
-                paddingHorizontal: 8,
-                paddingVertical: 2,
+                fontSize: 10,
+                lineHeight: 13,
+                fontWeight: '400',
+                paddingHorizontal: 5,
+                paddingVertical: 1,
                 borderRadius: 999,
-                borderWidth: 1,
-                color,
-                borderColor: color,
-                backgroundColor: `${color}20`,
+                color: colors.white,
+                backgroundColor: lightenHex(color),
                 overflow: 'hidden',
               }}
             >

@@ -1,8 +1,8 @@
 import { Platform, StyleSheet } from 'react-native';
 import type { DrawerTheme } from './theme';
 
-/** Create styles using the provided theme */
-export function createStyles(theme: DrawerTheme) {
+/** Create styles using the provided theme. Pass `compact` for narrow screens. */
+export function createStyles(theme: DrawerTheme, compact = false) {
   return StyleSheet.create({
     button: {
       minHeight: 44,
@@ -27,21 +27,24 @@ export function createStyles(theme: DrawerTheme) {
     input: { minHeight: 48, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.surface, color: theme.text, fontSize: 16 },
     formLabel: { color: theme.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1, marginTop: 12, marginBottom: 6 },
     formInput: { minHeight: 46, borderRadius: 7, paddingHorizontal: 12, fontSize: 14 },
-    chip: { borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, marginRight: 6, marginBottom: 6 },
-    chipSelected: { backgroundColor: theme.primaryLight, borderColor: theme.primaryLight },
+    chip: { borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11, marginRight: 6, marginBottom: 6 },
+    chipSelected: { backgroundColor: '#FFFFFF', borderColor: theme.primary },
     check: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: 5 },
     box: { width: 22, height: 22, borderWidth: 1, borderColor: theme.muted, borderRadius: 6, marginRight: 10, alignItems: 'center', justifyContent: 'center' },
     boxChecked: { backgroundColor: theme.primary },
     tick: { color: theme.white, fontSize: 14, lineHeight: 16 },
-    badge: { borderWidth: 1, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, alignSelf: 'flex-start', overflow: 'hidden', fontSize: 12, fontWeight: '600' },
+    badge: { borderRadius: 999, paddingVertical: 1, paddingHorizontal: 5, alignSelf: 'flex-start', overflow: 'hidden', fontSize: 10, lineHeight: 13, fontWeight: '400' },
+    badgeWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 3 },
     overlay: { flex: 1, backgroundColor: 'rgba(16,29,23,0.48)', alignItems: 'center', justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end', padding: Platform.OS === 'web' ? 16 : 0 },
     dialog: { backgroundColor: theme.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 26, width: '100%', maxWidth: 560, maxHeight: '88%' },
     dialogHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     dialogTitle: { fontSize: 21, fontFamily: Platform.OS === 'android' ? 'serif' : 'Georgia', color: theme.text },
     closeButton: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' },
     closeText: { fontSize: 24, lineHeight: 27, color: theme.muted },
-    rowActions: { flexDirection: 'row', alignItems: 'center' },
-    rowAction: { width: 40, height: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
+    rowActions: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+    rowActionsCompact: { flexDirection: 'row', alignItems: 'flex-start', gap: 0, marginTop: 2 },
+    rowAction: { width: 40, height: 42, alignItems: 'center', justifyContent: 'center', gap: 2 },
+    rowActionCompact: { width: 'auto', height: 30, gap: 0, paddingLeft: 0, paddingRight: 10, alignItems: 'flex-start', justifyContent: 'center' },
     rowActionText: { color: theme.primary, fontSize: 8, lineHeight: 10, fontWeight: '600' },
   });
 }

@@ -97,6 +97,7 @@ export function FeedbackScreen({ feedback, reload }: { feedback: FeedbackItem[];
                     key={s}
                     label={t(STATUS_KEYS[s])}
                     color={s === 'all' ? undefined : STATUS_COLORS[s]}
+                    variant="solid"
                     selected={statusFilter === s}
                     onPress={() => setStatusFilter(s)}
                   />
@@ -108,6 +109,7 @@ export function FeedbackScreen({ feedback, reload }: { feedback: FeedbackItem[];
                     key={c}
                     label={t(CATEGORY_KEYS[c])}
                     color={c === 'all' ? undefined : CATEGORY_COLORS[c]}
+                    variant="outline"
                     selected={categoryFilter === c}
                     onPress={() => setCategoryFilter(c)}
                   />
@@ -119,10 +121,11 @@ export function FeedbackScreen({ feedback, reload }: { feedback: FeedbackItem[];
           renderItem={({ item }) => (
             <View style={managementStyles.content}>
               <View style={managementStyles.row}>
+                <View style={managementStyles.rowMain}>
                 <View style={managementStyles.rowCopy}>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                     <Badge label={t(STATUS_KEYS[item.status])} color={STATUS_COLORS[item.status]} />
-                    <Badge label={t(CATEGORY_KEYS[item.category])} color={CATEGORY_COLORS[item.category]} />
+                    <Badge label={t(CATEGORY_KEYS[item.category])} color={CATEGORY_COLORS[item.category]} variant="outline" />
                   </View>
                   <Text numberOfLines={3} style={[managementStyles.rowName, { marginTop: 6, fontWeight: '500' }]}>
                     {item.feedback}
@@ -138,6 +141,7 @@ export function FeedbackScreen({ feedback, reload }: { feedback: FeedbackItem[];
                       {t('adminNotesPrefix', { notes: item.admin_notes })}
                     </Text>
                   ) : null}
+                </View>
                 </View>
                 <RowActions name={t(CATEGORY_KEYS[item.category])} onEdit={() => setEditing(item)} onDelete={() => void remove(item)} />
               </View>
@@ -182,7 +186,7 @@ function FeedbackEditModal({ item, onClose, onSaved }: { item: FeedbackItem; onC
     <FormModal title={t('editFeedback')} onClose={onClose}>
       <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12, marginBottom: 12 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-          <Badge label={t(CATEGORY_KEYS[item.category])} color={CATEGORY_COLORS[item.category]} />
+          <Badge label={t(CATEGORY_KEYS[item.category])} color={CATEGORY_COLORS[item.category]} variant="outline" />
           <Badge label={t(STATUS_KEYS[item.status])} color={STATUS_COLORS[item.status]} />
         </View>
         <Text selectable style={{ color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 8 }}>

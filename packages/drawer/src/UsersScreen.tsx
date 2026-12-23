@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckSquare, GitMerge, MailX, Square } from 'lucide-react-native';
+import { CheckSquare, GitMerge, MailX, Pencil, Settings, Square } from 'lucide-react-native';
 import { FlatList, Platform, Pressable, Text, View } from 'react-native';
 import { ApiError, GENDERS, api, type Center, type User } from './api';
 import { AlphabetIndex, compareNames, useAlphabetJump } from './AlphabetIndex';
@@ -209,32 +209,35 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
           const isSelected = selectedIds.has(user.id);
           const rowContent = (
             <>
-              {mergeMode ? (
-                <View style={{ paddingRight: 8, opacity: canSelect ? 1 : 0.35 }}>
-                  {isSelected
-                    ? <CheckSquare color={colors.primary} size={20} />
-                    : <Square color={colors.muted} size={20} />}
-                </View>
-              ) : null}
-              <View style={managementStyles.rowCopy}>
-                <Text numberOfLines={1} style={managementStyles.rowName}>{user.name}{user.id === me.id ? ` (${t('you')})` : ''}</Text>
-                {email ? (
-                  <Text numberOfLines={1} style={managementStyles.rowMeta}>{email} · {roleText}</Text>
-                ) : (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 4 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                      <MailX color={dangerColor} size={11} strokeWidth={2} />
-                      <Text numberOfLines={1} style={{ color: dangerColor, fontSize: 10, fontWeight: '600' }}>{t('noEmail')}</Text>
-                    </View>
-                    <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
+              <View style={managementStyles.rowMain}>
+                {mergeMode ? (
+                  <View style={{ paddingRight: 8, opacity: canSelect ? 1 : 0.35 }}>
+                    {isSelected
+                      ? <CheckSquare color={colors.primary} size={20} />
+                      : <Square color={colors.muted} size={20} />}
                   </View>
-                )}
-                {user.associated_centers.length > 0 && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                  {user.associated_centers.map((id) => {
-                    const c = centersById.get(id);
-                    return c ? <Badge key={id} label={user.editor_for.includes(id) ? `${c.name} ✎` : c.name} color={c.badge_text_color} /> : null;
-                  })}
-                </View>}
+                ) : null}
+                <View style={managementStyles.rowCopy}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
+                    <Text style={managementStyles.rowName}>{user.name}{user.id === me.id ? ` (${t('you')})` : ''}</Text>
+                    {user.associated_centers.map((id) => {
+                      const c = centersById.get(id);
+                      const roleIcon = user.is_admin ? Settings : user.editor_for.includes(id) ? Pencil : undefined;
+                      return c ? <Badge key={id} label={c.name} color={c.badge_text_color} icon={roleIcon} /> : null;
+                    })}
+                  </View>
+                  {email ? (
+                    <Text numberOfLines={1} style={managementStyles.rowMeta}>{email} · {roleText}</Text>
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                        <MailX color={dangerColor} size={11} strokeWidth={2} />
+                        <Text numberOfLines={1} style={{ color: dangerColor, fontSize: 10, fontWeight: '400' }}>{t('noEmail')}</Text>
+                      </View>
+                      <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
+                    </View>
+                  )}
+                </View>
               </View>
               {!mergeMode && canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
                 onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}

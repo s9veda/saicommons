@@ -59,6 +59,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
           const centerColor = center.badge_text_color || DEFAULT_COLOR;
           return (
             <View style={managementStyles.content}><View style={managementStyles.row}>
+              <View style={managementStyles.rowMain}>
               <View
                 accessibilityLabel={centerColor}
                 style={{
@@ -69,6 +70,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                   borderWidth: 1,
                   borderColor: 'rgba(0,0,0,0.15)',
                   marginRight: 4,
+                  marginTop: 11,
                 }}
               />
               <View style={managementStyles.rowCopy}>
@@ -93,6 +95,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                     })}
                   </View>
                 )}
+              </View>
               </View>
               <RowActions name={center.name} onEdit={() => setEditing(center)} onDelete={() => void remove(center)} />
             </View></View>

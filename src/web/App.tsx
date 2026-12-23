@@ -167,7 +167,7 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <StatusBar style="light" />
       <View style={{ backgroundColor: colors.primary, paddingTop: insets.top }}>
         {!booting && !restoreError && (

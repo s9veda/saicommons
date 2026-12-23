@@ -218,7 +218,7 @@ export function ProfileDrawer({
         <StatusBar style="dark" />
         <SafeAreaProvider style={{ flex: 1 }}>
           {management && user && enableManagement && (management === 'centers' ? canManageCenters : management === 'feedback' ? canManageFeedback : canManageUsers) ? (
-            <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: theme.bg }}>
+            <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
               <ManagementView section={management} user={user} onBack={() => setManagement(null)} onChanged={onManagementChanged} onMergeUsers={onMergeUsers} />
             </SafeAreaView>
           ) : (

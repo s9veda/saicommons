@@ -286,7 +286,7 @@ test('approval row actions use accessible icon buttons matching edit and delete'
   const { RowActions } = load('./managementUi.tsx', {
     react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'lucide-react-native': { Check: 'CheckIcon', X: 'XIcon', Pencil: 'Pencil', Trash2: 'Trash2' },
-    'react-native': { Pressable: 'Pressable', Text: 'Text', View: 'View' },
+    'react-native': { Pressable: 'Pressable', Text: 'Text', View: 'View', useWindowDimensions: () => ({ width: 800 }) },
     './Context': { useDrawerTheme: () => ({ primary: 'green', danger: 'red' }) },
     './ui': { createStyles: () => ({ rowActions: {}, rowAction: { width: 40 }, rowActionText: {} }) },
     './Button': {}, './AddButton': {}, './Field': {}, './ErrorText': {}, './ManagementHeader': {}, './ManagementSearch': {}, './MultiSelectDropdown': {},

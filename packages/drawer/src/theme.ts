@@ -35,8 +35,8 @@ export const defaultTheme: DrawerTheme = {
   danger: '#A64237',
   dangerLight: '#F1E3D1',
   ok: '#21483B',
-  bg: '#F7F4EC',
-  surface: '#FFFEFA',
+  bg: '#FFFFFF',
+  surface: '#FFFFFF',
   accent: '#C17A38',
   white: '#FFFFFF',
 };

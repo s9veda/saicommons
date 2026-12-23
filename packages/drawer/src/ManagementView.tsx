@@ -64,7 +64,7 @@ export function ManagementView({ section, user, onBack, onChanged, onMergeUsers 
   const titleKey = section === 'centers' ? 'manageCenters' : section === 'feedback' ? 'manageFeedback' : 'manageUsers';
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <View style={{ minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('backToProfile')} onPress={onBack} hitSlop={8}>
           <ArrowLeft color={theme.text} size={22} />
