@@ -4,7 +4,7 @@ import {
   issueSsoToken, issueToken, json, normalizeEmail, readJson, sha256, ssoClaims,
   type Ctx, type Env, type SessionClaims,
 } from './common';
-import { USER_SELECT, assertCentersExist, parseProfile, publicUser, type Profile, type UserRow } from './users';
+import { USER_SELECT, assertCentersExist, directoryUser, parseProfile, publicUser, type Profile, type UserRow } from './users';
 import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminMergeUsers, adminSetApproval, adminUpdate } from './admin';
 import { createCenter, deleteCenter, getCenter, listCenters, updateCenter } from './centers';
 import { deleteFeedback, listFeedback, submitFeedback, updateFeedback } from './feedback';
@@ -418,6 +418,26 @@ async function session({ request, env, client }: Ctx): Promise<Response> {
   return json(200, { user: profile, authentication, verified_email: verifiedEmail, ...(ssoToken ? { sso_token: ssoToken } : {}) });
 }
 
+async function directoryUsers({ request, env, client }: Ctx): Promise<Response> {
+  const bearer = await bearerClaims(request, env);
+  const sso = bearer ? null : await ssoClaims(request, env);
+  const claims = bearer ?? sso;
+  if (!claims || (bearer && claims.client !== client)) throw new HttpError(401, 'Unauthorized');
+  const user = await resolveUserFromClaims(env, client, claims);
+  if (!user) throw new HttpError(401, 'Unauthorized');
+  const profile = publicUser(user);
+  if (profile.is_admin) {
+    const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' ORDER BY u.name`);
+    return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
+  }
+  if (profile.associated_centers.length === 0) return json(200, { users: [] });
+  const placeholders = profile.associated_centers.map(() => '?').join(',');
+  const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND EXISTS (
+    SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) member WHERE member.value IN (${placeholders})
+  ) ORDER BY u.name`, profile.associated_centers);
+  return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
+}
+
 async function logout({ request }: Ctx): Promise<Response> {
   const response = json(200, { ok: true });
   clearSsoCookies(response, request);
@@ -436,6 +456,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/v1\/logout$/, auth: 'client', handler: logout },
   { method: 'GET', pattern: /^\/v1\/centers$/, auth: 'client', handler: listCenters },
   { method: 'GET', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'client', handler: getCenter },
+  { method: 'GET', pattern: /^\/v1\/directory\/users$/, auth: 'client', handler: directoryUsers },
   { method: 'POST', pattern: /^\/v1\/centers$/, auth: 'admin', handler: createCenter },
   { method: 'PUT', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'admin', handler: updateCenter },
   { method: 'DELETE', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'admin', handler: deleteCenter },

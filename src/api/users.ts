@@ -42,6 +42,12 @@ export function managedUser(row: UserRow) {
   return { ...publicUser(row), approved_by: row.approved_by ?? null, approved_at: row.approved_at ?? null };
 }
 
+/** Center directory entry for signed-in viewers: no email or approval metadata. */
+export function directoryUser(row: UserRow) {
+  const { email: _email, approval_status: _approvalStatus, ...rest } = publicUser(row);
+  return rest;
+}
+
 export function parseCenterList(value: unknown, field: string): number[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value) || value.length > 100 || !value.every((c) => Number.isSafeInteger(c) && (c as number) > 0)) {

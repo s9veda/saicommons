@@ -52,6 +52,7 @@ Modeled on saisongs' `centers` (name unique case-insensitively, `badge_text_colo
 | Endpoint | Auth | Notes |
 |---|---|---|
 | `GET /v1/centers`, `GET /v1/centers/:id` | client key | Center: `id`, `name`, `badge_text_color`, `editor_ids` (user ids), `member_count`, audit fields. Public so apps can show a center picker at registration |
+| `GET /v1/directory/users` | client key + session | Signed-in user directory: approved users sharing a center with the caller (all approved users for admins). Returns `id`, `name`, `gender`, `associated_centers`, `is_admin`, `editor_for`, `role`; no email or approval metadata |
 | `POST /v1/centers` | admin | `name` (req), `badge_text_color` (default `#000000`), `editor_ids` (opt). 409 on duplicate name |
 | `PUT /v1/centers/:id` | admin | Same body; `editor_ids`, when present, replaces the editor set (removed editors remain viewers) |
 | `DELETE /v1/centers/:id` | admin | 409 with the list of associated users while any exist |

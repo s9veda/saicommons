@@ -47,19 +47,22 @@ these patterns unless a navigation migration is explicitly requested.
 
 ## Shared drawer package (`packages/drawer`)
 
-`packages/drawer` is `@saicommons/drawer`. Sibling apps consume a packed tarball,
-not this working tree; for example, `saibhajanstudio` vendors
-`src/vendor/saicommons-drawer-0.1.3.tgz`.
+`packages/drawer` is `@saicommons/drawer`. The saicommons app (`src/`) and
+sibling apps consume a packed tarball, not this working tree; for example,
+`saicommons/src` and `saibhajanstudio/src` vendor
+`vendor/saicommons-drawer-0.1.3.tgz`. EAS local and cloud builds copy only the
+app directory (`src/`), so outside paths such as `../packages/drawer` do not
+work in builds.
 
 - Make drawer changes only in `packages/drawer/src`. Never edit
   `node_modules/@saicommons/drawer` in a host app; that copy is generated and
   will be overwritten.
 - Run `npm run typecheck:drawer` and `npm test` after drawer changes.
-- When a host needs the change, run `npm pack --workspace @saicommons/drawer`
-  from the repository root. Copy the tarball into the host's vendor directory,
-  then run `npm install` in the host so its `node_modules` and lockfile match.
-  Update vendored filenames and lockfile integrity when the package version
-  changes.
+- After a drawer change, run `npm pack --workspace @saicommons/drawer`
+  from the repository root. Copy the tarball into `src/vendor` (saicommons app)
+  and each host's vendor directory, then run `npm install` in each app so its
+  `node_modules` and lockfile match. Update vendored filenames and lockfile
+  integrity when the package version changes.
 - Keep host-specific UI and data in the host app. Shared auth, profile,
   feedback, and management behavior belongs in the drawer.
 
@@ -70,7 +73,12 @@ See `packages/drawer/README.md` for the public API and host integration notes.
 Use `scripts/build-ios.sh` and `scripts/build-android.sh` for EAS production
 builds, and the corresponding `scripts/deploy-*.sh` scripts to submit them.
 The build scripts upload platform-specific public app configuration before
-starting the build. See `README.md` for credentials and configuration.
+starting the build. `scripts/build-ios-local.sh` runs a local production iOS
+build without an EAS build quota; it reads `env/.prod.vars` plus
+`env/.prod.vars.ios` and `src/eas-app-env.cjs` accepts
+`EAS_BUILD_RUNNER=local-build-plugin`. `scripts/build-android-local.sh` does
+the same for Android; it needs Android SDK, JDK, and Gradle. See `README.md`
+for credentials and configuration.
 Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules

@@ -145,6 +145,26 @@ require('node:fs').appendFileSync(process.env.MOCK_LOG, JSON.stringify(process.a
       ]);
     }
     writeFileSync(log, '');
+    const local = spawnSync('node', [join(root, 'src', 'eas-app-env.cjs')], {
+      encoding: 'utf8',
+      env: {
+        ...env,
+        EAS_BUILD: '1',
+        EAS_BUILD_RUNNER: 'local-build-plugin',
+        EAS_BUILD_PLATFORM: 'ios',
+        SAICOMMONS_IOS_APP_CONFIG: '',
+        EXPO_PUBLIC_API_URL: 'https://local.example.test',
+        EXPO_PUBLIC_API_KEY: 'local-key',
+        EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: '',
+      },
+    });
+    assert.equal(local.status, 0, local.stderr);
+    assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)), [
+      ['EXPO_PUBLIC_API_URL', 'https://local.example.test'],
+      ['EXPO_PUBLIC_API_KEY', 'local-key'],
+      ['EXPO_PUBLIC_ENABLE_SELF_REGISTRATION', ''],
+    ]);
+    writeFileSync(log, '');
     const invalid = spawnSync('node', [join(root, 'src', 'eas-app-env.cjs')], {
       encoding: 'utf8', env: { ...env, EAS_BUILD_PLATFORM: 'ios', SAICOMMONS_IOS_APP_CONFIG: '{}' },
     });
@@ -276,6 +296,15 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
     const unreadable = spawnSync('npm', ['--prefix', join(dir, 'src'), 'run', 'ios'], { encoding: 'utf8', env });
     assert.notEqual(unreadable.status, 0);
     assert.match(unreadable.stderr, /Cannot read env\/\.dev\.vars\.ios/);
+
+    const required = spawnSync('node', [join(dir, 'scripts', 'app-env.mjs'), '.prod.vars', '--platform', 'web', '--require', 'EXPO_PUBLIC_API_URL,EXPO_PUBLIC_API_KEY', 'expo', '--port', '9999'], { encoding: 'utf8', env });
+    assert.equal(required.status, 0, required.stderr);
+    assert.equal(JSON.parse(readFileSync(log, 'utf8')).url, 'https://api.example.test');
+    writeFileSync(join(dir, 'env', '.prod.vars.web'), 'EXPO_PUBLIC_API_KEY=\n');
+    const missingRequired = spawnSync('node', [join(dir, 'scripts', 'app-env.mjs'), '.prod.vars', '--platform', 'web', '--require', 'EXPO_PUBLIC_API_URL,EXPO_PUBLIC_API_KEY', 'expo', '--port', '9999'], { encoding: 'utf8', env });
+    assert.notEqual(missingRequired.status, 0);
+    assert.match(missingRequired.stderr, /nonempty EXPO_PUBLIC_API_KEY/);
+    rmSync(join(dir, 'env', '.prod.vars.web'));
 
     rmSync(join(dir, 'env', '.prod.vars'));
     const missing = spawnSync('npm', ['--prefix', join(dir, 'src'), 'run', 'build-web'], { encoding: 'utf8', env });

@@ -271,6 +271,21 @@ assert.equal((await call('/v1/session', { method: 'GET' })).status, 401);
 assert.equal((await call('/v1/centers', { body: { name: 'Nope' }, bearer: token })).status, 401, 'non-admin token is rejected');
 assert.equal((await call('/v1/admin/users', { method: 'GET', bearer: token })).status, 401, 'viewer token cannot manage users');
 
+// Directory endpoint: signed-in viewers see approved users sharing a center, without email
+const directoryPeerStatus = (await admin('/v1/admin/users', { body: { email: 'peer@example.org', name: 'Peer', gender: 'Male', associated_centers: [c1.id] } })).status;
+assert.equal(directoryPeerStatus, 201);
+const directoryOutsiderStatus = (await admin('/v1/admin/users', { body: { email: 'outsider@example.org', name: 'Outsider', associated_centers: [c2.id] } })).status;
+assert.equal(directoryOutsiderStatus, 201);
+assert.equal((await call('/v1/directory/users', { method: 'GET', bearer: 'bad-token' })).status, 401);
+assert.equal((await call('/v1/directory/users', { method: 'GET', key: 'ios-key', bearer: token })).status, 401, 'token is bound to its client');
+const directory = await call('/v1/directory/users', { method: 'GET', bearer: token });
+assert.equal(directory.status, 200);
+const directoryUsers = (await directory.json()).users;
+assert(directoryUsers.some((item) => item.id === user.id));
+assert(directoryUsers.some((item) => item.name === 'Peer'));
+assert(!directoryUsers.some((item) => item.name === 'Outsider'));
+assert(directoryUsers.every((item) => !('email' in item) && !('approval_status' in item)));
+
 // Per-client keys bind tokens
 const ios = await signIn('sai@example.org', 'ios-key');
 assert.equal((await call('/v1/session', { method: 'GET', key: 'ios-key', bearer: ios.token })).status, 200);

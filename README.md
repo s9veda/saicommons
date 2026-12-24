@@ -234,6 +234,8 @@ invoked by absolute path from another working directory.
 | `scripts/launch-android.sh` | Build and run the Android app locally |
 | `scripts/build-web.sh` | Export web to `src/dist` |
 | `scripts/build-ios.sh`, `scripts/build-android.sh` | Build with the EAS production profile |
+| `scripts/build-ios-local.sh` | Build iOS locally with the EAS production profile (no EAS build quota) |
+| `scripts/build-android-local.sh` | Build Android locally with the EAS production profile (no EAS build quota) |
 | `scripts/deploy-web.sh` | Build and deploy to Cloudflare Worker `saicommons-web` |
 | `scripts/deploy-ios.sh`, `scripts/deploy-android.sh` | Submit a build with EAS |
 | `scripts/deploy-api.sh` | Deploy the API Worker with secrets from `env/.prod.vars` |

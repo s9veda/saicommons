@@ -6,17 +6,25 @@ import { parseEnv } from 'node:util';
 
 const [file, ...commandLine] = process.argv.slice(2);
 let platform;
-if (commandLine[0] === '--platform') {
-  commandLine.shift();
-  platform = commandLine.shift();
-  if (!['.dev.vars', '.prod.vars'].includes(file) || !['web', 'ios', 'android'].includes(platform)) {
-    console.error('Platform overrides require .dev.vars or .prod.vars and a platform of web, ios, or android.');
-    process.exit(1);
+let requiredVars = [];
+while (commandLine.length) {
+  if (commandLine[0] === '--platform') {
+    commandLine.shift();
+    platform = commandLine.shift();
+    if (!['.dev.vars', '.prod.vars'].includes(file) || !['web', 'ios', 'android'].includes(platform)) {
+      console.error('Platform overrides require .dev.vars or .prod.vars and a platform of web, ios, or android.');
+      process.exit(1);
+    }
+  } else if (commandLine[0] === '--require') {
+    commandLine.shift();
+    requiredVars = (commandLine.shift() || '').split(',').map((name) => name.trim()).filter(Boolean);
+  } else {
+    break;
   }
 }
 const [command, ...args] = commandLine;
 if (!['.dev.vars', '.prod.vars'].includes(file) || !command) {
-  console.error('Usage: node scripts/app-env.mjs .dev.vars|.prod.vars [--platform web|ios|android] command [args...]');
+  console.error('Usage: node scripts/app-env.mjs .dev.vars|.prod.vars [--platform web|ios|android] [--require VAR1,VAR2] command [args...]');
   process.exit(1);
 }
 
@@ -45,17 +53,21 @@ if (vars.EXPO_PUBLIC_API_URL === undefined || !vars.EXPO_PUBLIC_API_KEY?.trim())
   process.exit(1);
 }
 
-const result = spawnSync(command, args, {
-  stdio: 'inherit',
-  env: {
-    ...process.env,
-    EXPO_NO_DOTENV: '1',
-    EXPO_PUBLIC_API_URL: vars.EXPO_PUBLIC_API_URL,
-    EXPO_PUBLIC_API_KEY: vars.EXPO_PUBLIC_API_KEY,
-    EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: vars.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION ?? '',
-    ...(vars.EXPO_PUBLIC_ANDROID_SSO_SHA256 ? { EXPO_PUBLIC_ANDROID_SSO_SHA256: vars.EXPO_PUBLIC_ANDROID_SSO_SHA256 } : {}),
-  },
-});
+const env = {
+  ...process.env,
+  EXPO_NO_DOTENV: '1',
+  EXPO_PUBLIC_API_URL: vars.EXPO_PUBLIC_API_URL,
+  EXPO_PUBLIC_API_KEY: vars.EXPO_PUBLIC_API_KEY,
+  EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: vars.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION ?? '',
+  ...(vars.EXPO_PUBLIC_ANDROID_SSO_SHA256 ? { EXPO_PUBLIC_ANDROID_SSO_SHA256: vars.EXPO_PUBLIC_ANDROID_SSO_SHA256 } : {}),
+};
+const missing = requiredVars.filter((name) => !env[name] || !String(env[name]).trim());
+if (missing.length) {
+  console.error(`Missing required environment variables for ${file}${platform ? ` (${platform})` : ''}: ${missing.join(', ')}`);
+  process.exit(1);
+}
+
+const result = spawnSync(command, args, { stdio: 'inherit', env });
 if (result.error) {
   console.error(`Failed to start ${command}: ${result.error.message}`);
   process.exit(1);

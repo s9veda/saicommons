@@ -1,4 +1,6 @@
-const { withStringsXml, withXcodeProject } = require('@expo/config-plugins');
+import configPlugins from '@expo/config-plugins';
+
+const { withStringsXml, withXcodeProject } = configPlugins;
 
 /**
  * Configures cross-app SSO settings for @saicommons/drawer:
@@ -6,7 +8,7 @@ const { withStringsXml, withXcodeProject } = require('@expo/config-plugins');
  *   into ad-hoc signed iOS Simulator builds.
  * - Android: optional Play App Signing SHA-256 certificate allow-list for ContentProvider SSO.
  */
-module.exports = function withSaiCommonsSharedSso(config, options = {}) {
+export default function withSaiCommonsSharedSso(config, options = {}) {
   config = withXcodeProject(config, (mod) => {
     const configs = mod.modResults.pbxXCBuildConfigurationSection?.() ?? {};
     for (const entry of Object.values(configs)) {
@@ -38,4 +40,4 @@ module.exports = function withSaiCommonsSharedSso(config, options = {}) {
     }
     return mod;
   });
-};
+}

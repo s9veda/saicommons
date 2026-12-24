@@ -531,16 +531,22 @@ test('review sign-in sends credentials to the review endpoint', async () => {
 test('getSession exchanges web SSO cookie when unauthenticated or stale and logout clears token', async () => {
   const apiSource = readFileSync(new URL('./api.ts', import.meta.url), 'utf8');
   const apiCompiled = ts.transpileModule(apiSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const storage = new Map([['token', 'stale-token']]);
+  const storage = new Map();
+  const legacyStorage = new Map([['token', 'stale-token']]);
   const calls = [];
   let cookieHeader = 'sc_sso_present=marker1';
   const result = {};
   vm.runInNewContext(apiCompiled, {
     exports: result,
-    sessionStorage: {
+    localStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
       removeItem: (key) => storage.delete(key),
+    },
+    sessionStorage: {
+      getItem: (key) => legacyStorage.get(key) ?? null,
+      setItem: (key, value) => legacyStorage.set(key, value),
+      removeItem: (key) => legacyStorage.delete(key),
     },
     document: {
       get cookie() {
@@ -572,6 +578,7 @@ test('getSession exchanges web SSO cookie when unauthenticated or stale and logo
   assert.equal(session.user.id, 'sso-user');
   assert.equal(result.getToken(), 'fresh-client-token');
   assert.equal(storage.get('token'), 'fresh-client-token');
+  assert.equal(legacyStorage.has('token'), false);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].options.credentials, 'include');
   assert.equal(calls[1].options.headers.authorization, undefined);

@@ -1,15 +1,27 @@
 const { spawnSync } = require('node:child_process');
 
+if (process.env.EAS_BUILD !== 'true' && process.env.EAS_BUILD !== '1') {
+  console.error('The EAS app configuration hook requires an EAS build.');
+  process.exit(1);
+}
 const platform = process.env.EAS_BUILD_PLATFORM;
-if (process.env.EAS_BUILD !== 'true' || !['ios', 'android'].includes(platform)) {
+if (!['ios', 'android'].includes(platform)) {
   console.error('The EAS app configuration hook requires an iOS or Android EAS build.');
   process.exit(1);
 }
 const name = `SAICOMMONS_${platform.toUpperCase()}_APP_CONFIG`;
+const rawConfig = process.env[name];
 let config;
-try {
-  config = JSON.parse(process.env[name] || '');
-} catch {
+if (rawConfig) {
+  try {
+    config = JSON.parse(rawConfig);
+  } catch {
+    console.error(`${name} must contain the uploaded app configuration.`);
+    process.exit(1);
+  }
+} else if (process.env.EAS_BUILD_RUNNER === 'local-build-plugin') {
+  config = { ...process.env };
+} else {
   console.error(`${name} must contain the uploaded app configuration.`);
   process.exit(1);
 }
