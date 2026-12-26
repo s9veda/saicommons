@@ -66,7 +66,7 @@ export async function listFeedback(ctx: Ctx): Promise<Response> {
   const offset = Number.isFinite(parsedOffset) ? Math.max(0, Math.trunc(parsedOffset)) : 0;
 
   const clauses: string[] = [];
-  const args: Array<string | number> = [];
+  const args: (string | number)[] = [];
 
   if (status !== null && status !== '') {
     if (!STATUSES.has(status)) throw new HttpError(400, 'Invalid status');
@@ -101,7 +101,7 @@ export async function updateFeedback(ctx: Ctx): Promise<Response> {
 
   const payload = await readJson(ctx.request);
   const sets: string[] = [];
-  const args: Array<string | null> = [];
+  const args: (string | null)[] = [];
 
   if (payload.status !== undefined) {
     if (typeof payload.status !== 'string' || !STATUSES.has(payload.status)) {

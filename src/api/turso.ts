@@ -47,9 +47,9 @@ async function sendPipelineRequest<T>(env: TursoEnv, requests: unknown[]): Promi
   return await response.json() as T;
 }
 
-async function pipeline(env: TursoEnv, statements: Array<{ sql: string; args?: SqlValue[] }>) {
+async function pipeline(env: TursoEnv, statements: { sql: string; args?: SqlValue[] }[]) {
   const body = await sendPipelineRequest<{
-    results?: Array<{ type: string; error?: unknown; response?: { result?: { cols: Array<{ name: string }>; rows: WireValue[][]; affected_row_count?: number } } }>;
+    results?: { type: string; error?: unknown; response?: { result?: { cols: { name: string }[]; rows: WireValue[][]; affected_row_count?: number } } }[];
   }>(env, statements.map((s) => ({ type: 'execute', stmt: { sql: s.sql, args: (s.args ?? []).map(encodeArg) } })));
   return statements.map((_, i): QueryResult => {
     const entry = body.results?.[i];
@@ -69,8 +69,8 @@ export async function query(env: TursoEnv, sql: string, args: SqlValue[] = []): 
  * Runs statements atomically using a Hrana batch whose steps are conditional on the previous step's success,
  * with a ROLLBACK step that runs if the COMMIT did not succeed.
  */
-export async function transaction(env: TursoEnv, statements: Array<{ sql: string; args?: SqlValue[] }>): Promise<void> {
-  const steps: Array<Record<string, unknown>> = [{ stmt: { sql: 'BEGIN' } }];
+export async function transaction(env: TursoEnv, statements: { sql: string; args?: SqlValue[] }[]): Promise<void> {
+  const steps: Record<string, unknown>[] = [{ stmt: { sql: 'BEGIN' } }];
   statements.forEach((statement, i) => steps.push({
     condition: { type: 'ok', step: i },
     stmt: { sql: statement.sql, args: (statement.args ?? []).map(encodeArg) },
@@ -79,7 +79,7 @@ export async function transaction(env: TursoEnv, statements: Array<{ sql: string
   steps.push({ condition: { type: 'ok', step: commit - 1 }, stmt: { sql: 'COMMIT' } });
   steps.push({ condition: { type: 'not', cond: { type: 'ok', step: commit } }, stmt: { sql: 'ROLLBACK' } });
   const body = await sendPipelineRequest<{
-    results?: Array<{ type: string; response?: { result?: { step_results?: unknown[]; step_errors?: unknown[] } } }>;
+    results?: { type: string; response?: { result?: { step_results?: unknown[]; step_errors?: unknown[] } } }[];
   }>(env, [{ type: 'batch', batch: { steps } }]);
   const result = body.results?.[0];
   if (result?.type !== 'ok' || !result.response?.result?.step_results?.[commit] || result.response.result.step_errors?.[commit]) {

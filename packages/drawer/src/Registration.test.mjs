@@ -20,7 +20,7 @@ for (const platform of ['web', 'ios', 'android']) test(`registration requires a 
   let rejected = false;
   const pendingMessage = platform === 'android' ? 'Approval is pending.' : 'Your registration is awaiting admin approval. You will be able to sign in once it is approved.';
   let centers = [{ id: 3, name: 'Center' }];
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;

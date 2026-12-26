@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { useWindowDimensions } from 'react-native';
 import type { ProfileDrawerProps, DrawerSection, DrawerSectionContext } from './types';
 import { SectionOrder } from './types';
 import { LoginScreen } from './LoginScreen';
@@ -45,7 +44,7 @@ export function ProfileDrawer({
 }: ProfileDrawerProps) {
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(390, width * 0.9);
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [management, setManagement] = useState<'centers' | 'users' | 'feedback' | null>(null);
@@ -58,21 +57,36 @@ export function ProfileDrawer({
   const inheritedTheme = useDrawerTheme();
   const theme = themeOverride ? createTheme({ ...inheritedTheme, ...themeOverride }) : inheritedTheme;
 
-  useEffect(() => {
+  // Collapse sub-views when the drawer closes (adjusted during render).
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
     if (!visible) {
       setManagement(null);
       setFeedbackExpanded(false);
     }
-  }, [visible]);
+  }
+
+  // Drop the loaded centers when they are about to be requested again, so the loading state shows.
+  const [centersRequest, setCentersRequest] = useState({ visible, user, centersRevision });
+  if (centersRequest.visible !== visible || centersRequest.user !== user || centersRequest.centersRevision !== centersRevision) {
+    setCentersRequest({ visible, user, centersRevision });
+    if (visible) setCenterState(null);
+  }
+
+  // t is rebuilt each render; the effect reads it from a ref so a new identity does not re-run it.
+  const tRef = useRef(t);
+  useLayoutEffect(() => {
+    tRef.current = t;
+  });
 
   useEffect(() => {
     if (!visible || !user || hasCustomContent || user.is_admin || (!user.editor_for.length && !user.associated_centers.length)) return;
     let active = true;
-    setCenterState({ userId: user.id, centers: [], loading: true, error: '' });
     void api.centers().then((result) => {
       if (active) setCenterState({ userId: user.id, centers: result, loading: false, error: '' });
     }).catch((e: unknown) => {
-      if (active) setCenterState({ userId: user.id, centers: [], loading: false, error: e instanceof ApiError ? e.message : t('loadCentersError') });
+      if (active) setCenterState({ userId: user.id, centers: [], loading: false, error: e instanceof ApiError ? e.message : tRef.current('loadCentersError') });
     });
     return () => { active = false; };
   }, [visible, user, hasCustomContent, centersRevision]);

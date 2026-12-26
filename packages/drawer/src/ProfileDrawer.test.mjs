@@ -30,9 +30,8 @@ function walk(node) {
 
 function createDrawer(management = null) {
   let stateIndex = 0;
-  const react = {
-    useState: (initial) => [stateIndex++ === 2 ? management : initial, () => {}],
-    useRef: (initial) => ({ current: initial }),
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
+    useState: (initial) => [stateIndex++ === 3 ? management : typeof initial === 'function' ? initial() : initial, () => {}],
     useEffect: () => {},
   };
   class AnimatedValue {
@@ -96,7 +95,7 @@ test('editors can manage users but not centers', () => {
 
 test('management sections are independently permission-gated', () => {
   const { canManageManagementSection } = load('./ManagementView.tsx', {
-    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {},}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': {}, 'lucide-react-native': { ArrowLeft: 'ArrowLeft' },
     './api': {}, './types': {}, './CentersScreen': {}, './FeedbackScreen': {}, './UsersScreen': {},
     './Context': { useDrawerTheme: () => ({}) },
@@ -111,7 +110,7 @@ test('management sections are independently permission-gated', () => {
 
 test('editors can only edit non-admin users with nonempty centers entirely in their scope', () => {
   const { canEditUser, validateUserInput } = load('./UsersScreen.tsx', {
-    react: { useEffect: () => {}, useMemo: (callback) => callback(), useState: () => [null, () => {}] },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {}, useEffect: () => {}, useMemo: (callback) => callback(), useState: () => [null, () => {}] },
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'lucide-react-native': { CheckSquare: 'CheckSquare', GitMerge: 'GitMerge', MailX: 'MailX', Square: 'Square' },
     'react-native': {},
@@ -138,8 +137,7 @@ test('editors can only edit non-admin users with nonempty centers entirely in th
 
 function usersScreen(platform, accountOrList, centers, confirmAction, search = '', pendingOnly = false, options = {}) {
   let stateIndex = 0;
-  const { AlphabetIndex: _, compareNames, useAlphabetJump } = {
-    AlphabetIndex: 'AlphabetIndex',
+  const { compareNames, useAlphabetJump } = {
     compareNames: (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }),
     useAlphabetJump: (items) => ({
       listRef: { current: null },
@@ -152,7 +150,7 @@ function usersScreen(platform, accountOrList, centers, confirmAction, search = '
     }),
   };
   const { UsersScreen } = load('./UsersScreen.tsx', {
-    react: { useEffect: () => {}, useMemo: (callback) => callback(), useState: (initial) => {
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {}, useEffect: () => {}, useMemo: (callback) => callback(), useState: (initial) => {
       const current = stateIndex++;
       const value = current === 1 ? search : current === 4 ? pendingOnly : typeof initial === 'function' ? initial() : initial;
       return [value, () => {}];
@@ -188,7 +186,7 @@ test('center filters scroll with the user list on web and native', () => {
 
 test('user search stays within the list viewport', () => {
   const { createStyles } = load('./ui.tsx', {
-    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {},}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { Platform: { OS: 'web' }, StyleSheet: { create: (styles) => styles } },
     'lucide-react-native': {},
   });
@@ -285,7 +283,7 @@ test('rejecting an approved user warns that their sessions will end', async () =
 
 test('approval row actions use accessible icon buttons matching edit and delete', () => {
   const { RowActions } = load('./managementUi.tsx', {
-    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {},}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'lucide-react-native': { Check: 'CheckIcon', X: 'XIcon', Pencil: 'Pencil', Trash2: 'Trash2' },
     'react-native': { Pressable: 'Pressable', Text: 'Text', View: 'View', useWindowDimensions: () => ({ width: 800 }) },
     './Context': { useDrawerTheme: () => ({ primary: 'green', danger: 'red' }) },
@@ -305,7 +303,7 @@ test('approval row actions use accessible icon buttons matching edit and delete'
 
 test('web users and centers have the same spacing between add and search', () => {
   const { CentersScreen } = load('./CentersScreen.tsx', {
-    react: { useMemo: (callback) => callback(), useState: (initial) => [initial, () => {}] },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {}, useMemo: (callback) => callback(), useState: (initial) => [initial, () => {}] },
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { FlatList: 'FlatList', Platform: { OS: 'web' }, Text: 'Text', View: 'View' },
     './api': { ApiError: Error, api: {} },
@@ -394,7 +392,7 @@ test('profile and management content respect native safe-area insets', () => {
 test('center access displays names, missing IDs, and admin access', () => {
   const native = { ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable', Text: 'Text', View: 'View' };
   const { renderCenterAccessSection } = load('./DrawerRender.tsx', {
-    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {},}, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': native,
     'lucide-react-native': { Building2: 'Building2' },
     './types': {},
@@ -440,7 +438,7 @@ test('send feedback section matches sign in and sign up collapsible styling and 
     primary: '#2f6f4e', primaryLight: '#e6f0ea', white: '#fff', danger: '#a64237',
   };
   const stateValues = [];
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState: (initial) => {
       const idx = stateValues.length;
       const val = typeof initial === 'function' ? initial() : initial;
@@ -551,7 +549,7 @@ test('feedback screen filters entries and confirms before deleting', async () =>
   function renderFeedbackScreen({ search = '', status = 'all', category = 'all' } = {}) {
     let stateIndex = 0;
     const { FeedbackScreen } = load('./FeedbackScreen.tsx', {
-      react: {
+      react: { useRef: (current) => ({ current }), useLayoutEffect: () => {},
         useMemo: (cb) => cb(),
         useState: (initial) => {
           const i = stateIndex++;

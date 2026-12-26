@@ -8,6 +8,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "lint": "npm --prefix src run lint",
     "test": "node --test scripts/scripts.test.mjs tests/*.test.mjs packages/drawer/src/*.test.mjs src/web/App.test.mjs src/web/src/*.test.mjs",
     "smoke": "node tests/smoke.mjs",
     "start": "npm --prefix src run start",

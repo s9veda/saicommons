@@ -118,8 +118,8 @@ export function equalHex(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function apiKeyEntries(env: Env): Array<{ id: string; key: string }> {
-  const entries: Array<{ id: string; key: string }> = [];
+function apiKeyEntries(env: Env): { id: string; key: string }[] {
+  const entries: { id: string; key: string }[] = [];
   for (const entry of (env.API_KEYS ?? '').split(',')) {
     const separator = entry.indexOf('=');
     const id = entry.slice(0, separator).trim();

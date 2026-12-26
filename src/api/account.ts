@@ -64,7 +64,7 @@ export async function deleteAccount(ctx: Ctx, caller: Caller): Promise<Response>
  * Erases an already deleted account: app data first, then the user row and every copy of
  * their email. `guard` re-checks the acting manager inside the transaction.
  */
-export async function purgeAccount(ctx: Ctx, user: { id: string; email: string | null }, guard: { sql: string; args: Array<string | number> }): Promise<void> {
+export async function purgeAccount(ctx: Ctx, user: { id: string; email: string | null }, guard: { sql: string; args: (string | number)[] }): Promise<void> {
   await cleanUpApps(ctx, user);
   const { id, email } = user;
   const gone = 'NOT EXISTS (SELECT 1 FROM users WHERE id = ?)';

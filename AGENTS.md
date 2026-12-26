@@ -31,7 +31,8 @@ node --test packages/drawer/src/*.test.mjs  # drawer tests only
 Run commands from the repository root. App scripts load the appropriate settings
 from `env/.dev.vars` and optional platform overrides; use them instead of
 invoking Expo directly. Copy `env/.env.vars.example` to `env/.dev.vars` for
-local setup. There is currently no lint script. Run relevant typechecks and
+local setup. `npm run lint` covers `src/` (not `packages/drawer`) and passes with
+no errors or warnings; keep it that way. Run relevant typechecks and
 tests for code changes. See `README.md` for setup, other tests, and production
 build and deployment commands.
 

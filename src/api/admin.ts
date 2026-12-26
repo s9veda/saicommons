@@ -12,7 +12,7 @@ export async function adminImport(ctx: Ctx): Promise<Response> {
   if (!Array.isArray(list) || list.length === 0 || list.length > MAX_IMPORT) throw new HttpError(400, `users must be an array of 1-${MAX_IMPORT} entries`);
   const now = new Date().toISOString();
   const seen = new Set<string>();
-  const statements: Array<{ sql: string; args: Array<string | number | null> }> = [];
+  const statements: { sql: string; args: (string | number | null)[] }[] = [];
   const allCenters = new Set<number>();
   for (const entry of list as unknown[]) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new HttpError(400, 'Each user must be an object');
@@ -70,7 +70,7 @@ function parseOptionalEmail(rawEmail: unknown): string | null {
   return email;
 }
 
-function reviewManagerClause(principal: NonNullable<Ctx['principal']>): { sql: string; args: Array<string | number> } {
+function reviewManagerClause(principal: NonNullable<Ctx['principal']>): { sql: string; args: (string | number)[] } {
   if (!principal.review) return { sql: '', args: [] };
   return {
     sql: `AND manager.is_admin = 0 AND manager.email = ?
@@ -89,7 +89,7 @@ function editorTargetCheckSql(alias: string): string {
       WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))`;
 }
 
-function mutationGuard(ctx: Ctx, centers: number[] | null, target: boolean): { sql: string; args: Array<string | number> } {
+function mutationGuard(ctx: Ctx, centers: number[] | null, target: boolean): { sql: string; args: (string | number)[] } {
   const principal = ctx.principal;
   if (!principal) return { sql: '1', args: [] };
   if (principal.isAdmin) return {
@@ -347,7 +347,7 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
   const allUserIds = [targetId, ...sourceIds];
   const allPlaceholders = allUserIds.map(() => '?').join(',');
   const guardClauses: string[] = [];
-  const guardArgs: Array<string | number | null> = [];
+  const guardArgs: (string | number | null)[] = [];
 
   if (ctx.principal) {
     if (ctx.principal.isAdmin) {
@@ -385,7 +385,7 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
   guardArgs.push(...sourceIds);
 
   const now = new Date().toISOString();
-  const statements: Array<{ sql: string; args?: Array<string | number | null> }> = [
+  const statements: { sql: string; args?: (string | number | null)[] }[] = [
     { sql: 'CREATE TEMP TABLE saicommons_merge_guard (allowed INTEGER CONSTRAINT SAI_MANAGER_AUTH CHECK (allowed = 1))' },
     { sql: `INSERT INTO saicommons_merge_guard SELECT CASE WHEN ${guardClauses.join(' AND ')} THEN 1 ELSE 0 END`, args: guardArgs },
   ];

@@ -26,7 +26,10 @@ export function UserMergeModal({ selectedUsers, centers, me, onClose, onConfirm 
 
   const centersById = useMemo(() => new Map(centers.map((c) => [c.id, c])), [centers]);
   const targetUser = selectedUsers.find((u) => u.id === targetId) ?? null;
-  const usersToDelete = targetUser ? selectedUsers.filter((u) => u.id !== targetUser.id) : [];
+  const usersToDelete = useMemo(
+    () => (targetUser ? selectedUsers.filter((u) => u.id !== targetUser.id) : []),
+    [selectedUsers, targetUser],
+  );
   const selfAdminDeleted = Boolean(me.is_admin && selectedUsers.some((u) => u.id === me.id) && targetId && targetId !== me.id);
 
   const addedCenters = useMemo(() => {

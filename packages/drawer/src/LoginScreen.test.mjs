@@ -14,7 +14,7 @@ const platform = { OS: 'ios' };
 const drawerStyles = { name: { fontSize: 16 }, email: { fontSize: 12 }, sectionTitle: { fontSize: 13 } };
 const dependencies = {
   ...languageMocks,
-  react: { useState: (initial) => [initial, () => {}], useEffect: () => {} },
+  react: { useRef: (current) => ({ current }), useLayoutEffect: () => {}, useState: (initial) => [initial, () => {}], useEffect: () => {} },
   './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
   'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', Platform: platform },
   'lucide-react-native': { ChevronDown: 'ChevronDown', CircleUserRound: 'CircleUserRound', LogIn: 'LogIn' },
@@ -67,7 +67,7 @@ test('sign-in, sign-up and review have separate sections when enabled', () => {
 test('authentication sections expand one at a time and preserve inputs', () => {
   const states = [];
   let index = 0;
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;
@@ -122,7 +122,7 @@ test('authentication sections expand one at a time and preserve inputs', () => {
 test('rate-limit countdown follows the deadline, stays in its section, and cleans up', async () => {
   const states = [], effects = [], timers = new Map();
   let stateIndex = 0, effectIndex = 0, now = 1_000_000, timerId = 0, retrySeconds = 65;
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = stateIndex++;
       if (!(current in states)) states[current] = initial;
@@ -221,7 +221,7 @@ test('field label styling does not change the input style', () => {
   const result = {};
   const styles = { label: { fontSize: 13 }, input: { fontSize: 16 } };
   const modules = {
-    react: {}, './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react: { useRef: (current) => ({ current }), useLayoutEffect: () => {},}, './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { View: 'View', Text: 'Text', TextInput: 'TextInput' },
     './ui': { createStyles: () => styles, createColors: () => ({}) },
     './Context': { useDrawerTheme: () => ({}) },
@@ -265,7 +265,7 @@ test('sign-in verification and resend use the email that received the code', asy
   let index = 0;
   const calls = [], tokens = [], signedIn = [];
   let finishLogin;
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;
@@ -333,7 +333,7 @@ test('sign-in can resend a code when registration is disabled', async () => {
   const states = [];
   let index = 0;
   const calls = [];
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;
@@ -354,7 +354,7 @@ test('sign-in can resend a code when registration is disabled', async () => {
 test('pending sign-in removes verification controls until the section is reopened', async () => {
   const states = [];
   let index = 0;
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;
@@ -399,7 +399,7 @@ test('starting verification in another section clears the previous code', async 
   const states = [];
   let index = 0, effectIndex = 0;
   const previousEffects = [];
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;
@@ -454,7 +454,7 @@ test('review sign-in uses the supplied credentials and clears the token when hos
   const states = [];
   let index = 0;
   const requests = [], tokens = [];
-  const react = {
+  const react = { useRef: (current) => ({ current }), useLayoutEffect: () => {},
     useState(initial) {
       const current = index++;
       if (!(current in states)) states[current] = initial;

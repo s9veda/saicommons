@@ -52,7 +52,15 @@ export function ManagementView({ section, user, onBack, onChanged, onMergeUsers 
   useEffect(() => {
     if (!canManageSection) return;
     let active = true;
-    void reload().catch(() => {}).finally(() => { if (active) setLoading(false); });
+    void (async () => {
+      try {
+        await reload();
+      } catch {
+        // reload() has already recorded the error.
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
     return () => { active = false; };
   }, [reload, canManageSection]);
 

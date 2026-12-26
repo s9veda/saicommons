@@ -136,7 +136,9 @@ export function AlphabetIndex({
   const railHeightRef = useRef(1);
   const activeLetterRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  useLayoutEffect(() => {
+    onSelectRef.current = onSelect;
+  });
 
   const commitLetter = useCallback((letter: string) => {
     if (letter === activeLetterRef.current) return;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef, useLayoutEffect } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { ChevronDown, CircleUserRound } from 'lucide-react-native';
 import type { LoginScreenProps } from './types';
@@ -63,6 +63,11 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   const sectionStyle = { backgroundColor: bg(theme.surface), borderRadius: 8, paddingHorizontal: 16, borderWidth: 1, borderColor: line(theme.border), marginBottom: 12 };
   const remaining = retryAt === null ? null : Math.max(0, Math.ceil((retryAt - clock) / 1000));
   const countdown = remaining === null ? '' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+  // t is rebuilt each render; effects read it from a ref so a new identity does not re-run them.
+  const tRef = useRef(t);
+  useLayoutEffect(() => {
+    tRef.current = t;
+  });
   const retryLabel = remaining !== null && remaining > 0 ? translateAuth?.('retryCountdown') : undefined;
   const countdownLabel = retryLabel && retryLabel !== 'retryCountdown' ? retryLabel.replace('{time}', countdown) : translate('retryCountdown', { time: countdown });
   const countdownError = error === 'Too many requests. Try again later.' ? 'Too many requests.' : error;
@@ -89,7 +94,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
         setCenterId((current) => items.some((center) => center.id === current) ? current : null);
       }
     }).catch((e: unknown) => {
-      if (active) setCentersError(e instanceof ApiError ? e.message : t('genericError'));
+      if (active) setCentersError(e instanceof ApiError ? e.message : tRef.current('genericError'));
     });
     return () => { active = false; };
   }, [enableRegistration, centersRevision, verification?.flow, expandedSection]);

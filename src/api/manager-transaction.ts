@@ -1,7 +1,7 @@
 import { transaction, type SqlValue } from './turso';
 import type { Ctx } from './common';
 
-export async function managerTransaction(ctx: Ctx, statements: Array<{ sql: string; args?: SqlValue[] }>): Promise<void> {
+export async function managerTransaction(ctx: Ctx, statements: { sql: string; args?: SqlValue[] }[]): Promise<void> {
   const principal = ctx.principal;
   const guard = principal ? [
     { sql: 'CREATE TEMP TABLE saicommons_admin_guard (allowed INTEGER CONSTRAINT SAI_MANAGER_AUTH CHECK (allowed = 1))' },

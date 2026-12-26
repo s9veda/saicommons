@@ -102,8 +102,6 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
   }, []);
 
   const restore = useCallback(async () => {
-    setBooting(true);
-    setRestoreError('');
     try {
       const savedToken = await loadToken();
       const marker = await readSsoPresenceMarker();
@@ -130,7 +128,11 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
     }
   }, []);
 
-  useEffect(() => { void restore(); }, [restore]);
+  useEffect(() => {
+    void (async () => {
+      await restore();
+    })();
+  }, [restore]);
 
   useEffect(() => {
     return subscribeSsoSync(() => {
@@ -168,7 +170,7 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
   if (booting) {
     content = <ActivityIndicator style={{ marginTop: 80 }} />;
   } else if (restoreError) {
-    content = <View style={{ padding: 24 }}><ErrorText message={restoreError} /><Button title={t('retry')} onPress={() => void restore()} /></View>;
+    content = <View style={{ padding: 24 }}><ErrorText message={restoreError} /><Button title={t('retry')} onPress={() => { setBooting(true); setRestoreError(''); void restore(); }} /></View>;
   } else if (!me) {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>

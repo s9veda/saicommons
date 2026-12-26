@@ -26,4 +26,5 @@ Cloudflare Worker (`src/api/index.ts`) backed by Turso HTTP pipeline (`turso.ts`
 See [DESIGN.md](./DESIGN.md) for the full API, security, trust-boundary, and database specification.
 
 ## Web on Cloudflare
+- Web install: `src/public/index.html` and `privacy.html` link `src/public/manifest.json` and `apple-touch-icon.png` (Home Screen icon); `icon-192.png` and `icon-512.png` are listed in the manifest.
 `expo export -p web --output-dir dist` exports a static SPA bundle to `src/dist/`, served by the `saicommons-web` Cloudflare Worker (`src/web/wrangler.jsonc`, routed on `saicommons.s9veda.org/*` in zone `s9veda.org`) with `not_found_handling: "single-page-application"`. Both web and API run on Cloudflare Workers (`saicommons-web` and `saicommons-api`).
