@@ -1,10 +1,11 @@
 import { Platform, StyleSheet } from 'react-native';
 import type { DrawerTheme } from './theme';
 import { createColors } from './ui';
+import { themed } from './appearance';
 
 export function getDrawerStyles(theme: DrawerTheme) {
   const colors = createColors(theme);
-  return StyleSheet.create({
+  return themed(StyleSheet.create({
     root: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', backgroundColor: 'rgba(16,29,23,0.42)' },
     drawer: { height: '100%', backgroundColor: colors.white, shadowColor: '#000000', shadowOffset: { width: -6, height: 0 }, shadowOpacity: 0.18, shadowRadius: 20, elevation: 14 },
     header: { minHeight: 56, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.border },
@@ -27,5 +28,5 @@ export function getDrawerStyles(theme: DrawerTheme) {
     accessValue: { color: colors.text, fontSize: 12, fontWeight: '400', marginTop: 4 },
     managementButton: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, marginTop: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 8, backgroundColor: colors.surface },
     signOut: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, marginTop: 16 },
-  });
+  }));
 }

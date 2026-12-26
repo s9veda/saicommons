@@ -17,6 +17,7 @@ import { DrawerLanguageProvider } from './LanguageContext';
 import { LanguageSelector } from './LanguageSelector';
 import { createTranslator } from './translations';
 import { DEFAULT_PRIVACY_URL, DeleteAccount, PrivacyLink } from './AccountSection';
+import { bg } from './appearance';
 
 export function ProfileDrawer({ 
   visible, 
@@ -221,7 +222,7 @@ export function ProfileDrawer({
         <StatusBar style="dark" />
         <SafeAreaProvider style={{ flex: 1 }}>
           {management && user && enableManagement && (management === 'centers' ? canManageCenters : management === 'feedback' ? canManageFeedback : canManageUsers) ? (
-            <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+            <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={{ flex: 1, backgroundColor: bg('#FFFFFF') }}>
               <ManagementView section={management} user={user} onBack={() => setManagement(null)} onChanged={onManagementChanged} onMergeUsers={onMergeUsers} />
             </SafeAreaView>
           ) : (

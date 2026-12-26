@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { createStyles, createColors } from './ui';
 import { useDrawerTheme } from './Context';
+import { fg } from './appearance';
 
 export interface ButtonProps {
   title: string;
@@ -33,8 +34,8 @@ export function Button({ title, onPress, kind = 'primary', disabled, style }: Bu
     >
       <Text style={[
         styles.buttonText,
-        kind === 'secondary' && { color: colors.primary },
-        kind === 'danger' && { color: colors.danger }
+        kind === 'secondary' && { color: fg(colors.primary) },
+        kind === 'danger' && { color: fg(colors.danger) }
       ]}>
         {title}
       </Text>

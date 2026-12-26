@@ -131,6 +131,9 @@ const ta: { [K in keyof typeof en]: string } = {
   deleteAccountConfirm: 'நிரந்தரமாக நீக்கு',
   deletingAccount: 'நீக்கப்படுகிறது...',
   deleteAccountFailed: 'உங்கள் கணக்கை நீக்க முடியவில்லை. மீண்டும் முயலவும்.',
+  themeSystem: 'தீம்: சாதனத்தின்படி',
+  themeLight: 'தீம்: ஒளி',
+  themeDark: 'தீம்: இருள்',
 };
 
 export default ta;

@@ -8,6 +8,7 @@ import { FeedbackScreen } from './FeedbackScreen';
 import { UsersScreen } from './UsersScreen';
 import { useDrawerTheme } from './Context';
 import { useDrawerTranslation } from './LanguageContext';
+import { bg, fg, line } from './appearance';
 
 export type ManagementSection = 'centers' | 'users' | 'feedback';
 
@@ -64,21 +65,21 @@ export function ManagementView({ section, user, onBack, onChanged, onMergeUsers 
   const titleKey = section === 'centers' ? 'manageCenters' : section === 'feedback' ? 'manageFeedback' : 'manageUsers';
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <View style={{ minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+    <View style={{ flex: 1, backgroundColor: bg('#FFFFFF') }}>
+      <View style={{ minHeight: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: line(theme.border) }}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('backToProfile')} onPress={onBack} hitSlop={8}>
-          <ArrowLeft color={theme.text} size={22} />
+          <ArrowLeft color={fg(theme.text)} size={22} />
         </Pressable>
-        <Text accessibilityRole="header" style={{ color: theme.text, fontSize: 18, fontWeight: '700' }}>
+        <Text accessibilityRole="header" style={{ color: fg(theme.text), fontSize: 18, fontWeight: '700' }}>
           {t(titleKey)}
         </Text>
       </View>
       {!canManageSection ? (
-        <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>{t('noManagementPermission')}</Text>
-      ) : error ? <Text accessibilityRole="alert" style={{ color: theme.danger, padding: 16 }}>{error}</Text> : null}
+        <Text accessibilityRole="alert" style={{ color: fg(theme.danger), padding: 16 }}>{t('noManagementPermission')}</Text>
+      ) : error ? <Text accessibilityRole="alert" style={{ color: fg(theme.danger), padding: 16 }}>{error}</Text> : null}
       {canManageSection && (loading ? <ActivityIndicator style={{ marginTop: 32 }} /> : error && !hasData ? (
         <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void reload().catch(() => {}).finally(() => setLoading(false)); }} style={{ padding: 16 }}>
-          <Text style={{ color: theme.primary }}>{t('retry')}</Text>
+          <Text style={{ color: fg(theme.primary) }}>{t('retry')}</Text>
         </Pressable>
       ) : section === 'centers' ? (
         <CentersScreen centers={centers} users={users} reload={reloadAfterChange} />

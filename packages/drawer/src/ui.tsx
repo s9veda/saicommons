@@ -1,9 +1,10 @@
 import { Platform, StyleSheet } from 'react-native';
 import type { DrawerTheme } from './theme';
+import { themed } from './appearance';
 
 /** Create styles using the provided theme. Pass `compact` for narrow screens. */
 export function createStyles(theme: DrawerTheme, compact = false) {
-  return StyleSheet.create({
+  return themed(StyleSheet.create({
     button: {
       minHeight: 44,
       paddingVertical: 10,
@@ -46,7 +47,7 @@ export function createStyles(theme: DrawerTheme, compact = false) {
     rowAction: { width: 40, height: 42, alignItems: 'center', justifyContent: 'center', gap: 2 },
     rowActionCompact: { width: 'auto', height: 30, gap: 0, paddingLeft: 0, paddingRight: 10, alignItems: 'flex-start', justifyContent: 'center' },
     rowActionText: { color: theme.primary, fontSize: 8, lineHeight: 10, fontWeight: '600' },
-  });
+  }));
 }
 
 /** Theme-aware colors object */

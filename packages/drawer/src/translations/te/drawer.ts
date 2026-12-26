@@ -131,6 +131,9 @@ const te: { [K in keyof typeof en]: string } = {
   deleteAccountConfirm: 'శాశ్వతంగా తొలగించు',
   deletingAccount: 'తొలగిస్తోంది...',
   deleteAccountFailed: 'మీ ఖాతాను తొలగించలేకపోయాము. మళ్ళీ ప్రయత్నించండి.',
+  themeSystem: 'థీమ్: పరికరం ప్రకారం',
+  themeLight: 'థీమ్: లైట్',
+  themeDark: 'థీమ్: డార్క్',
 };
 
 export default te;

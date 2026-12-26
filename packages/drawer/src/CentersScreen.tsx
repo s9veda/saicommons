@@ -5,6 +5,7 @@ import { ColorPicker } from './ColorPicker';
 import { adminMemberIds, usersWithEmail } from './userFilters';
 import { AddButton, Badge, Button, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
+import { fg, line } from './appearance';
 
 const DEFAULT_COLOR = '#1e40af';
 const PRESETS = [
@@ -73,7 +74,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                   borderRadius: 7,
                   backgroundColor: centerColor,
                   borderWidth: 1,
-                  borderColor: 'rgba(0,0,0,0.15)',
+                  borderColor: line('rgba(0,0,0,0.15)'),
                   marginRight: 4,
                   marginTop: 11,
                 }}
@@ -92,7 +93,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                       const user = usersById.get(id);
                       const isAdmin = user?.is_admin === true;
                       return (
-                        <Text key={id} style={[managementStyles.rowMeta, { color: isAdmin ? '#047857' : undefined }]}>
+                        <Text key={id} style={[managementStyles.rowMeta, { color: fg(isAdmin ? '#047857' : undefined) }]}>
                           {user?.name ?? t('unknown')}
                           {idx < listedIds.length - 1 && ', '}
                         </Text>
@@ -165,7 +166,7 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
             accessibilityState={{ selected: color.toLowerCase() === preset }}
             onPress={() => setColor(preset)}
             style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-              borderWidth: color.toLowerCase() === preset ? 2 : 0, borderColor: colors.text }}
+              borderWidth: color.toLowerCase() === preset ? 2 : 0, borderColor: line(colors.text) }}
           >
             <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: preset }} />
           </Pressable>

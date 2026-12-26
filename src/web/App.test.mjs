@@ -56,6 +56,8 @@ const dependencies = {
     useLanguagePreference: () => ({ ...defaultLanguage, loadError: false }),
     createTranslator: () => (key) => translations[key] ?? key,
     defaultTheme: {}, configureApi() {}, createTheme: (theme) => theme,
+    ThemeRoot: 'ThemeRoot', ThemeToggle: 'ThemeToggle', useAppearance: () => ({ mode: 'light', preference: 'system' }),
+    fg: (color) => color, bg: (color) => color,
   },
   './assets/sai.webp': 'sai-image',
   './assets/sai-values-logo-transparent.png': 'logo-image',

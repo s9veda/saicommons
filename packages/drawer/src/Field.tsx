@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TextInput, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 import { createStyles, createColors } from './ui';
 import { useDrawerTheme } from './Context';
+import { bg, fg } from './appearance';
 
 export interface FieldProps extends TextInputProps {
   label: string;
@@ -23,9 +24,9 @@ export function Field({ label, management = false, labelStyle, ...input }: Field
         style={[
           styles.input,
           management && styles.formInput,
-          input.editable === false && { backgroundColor: colors.bg }
+          input.editable === false && { backgroundColor: bg(colors.bg) }
         ]}
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={fg(colors.muted)}
       />
     </View>
   );

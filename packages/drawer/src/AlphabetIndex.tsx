@@ -11,6 +11,7 @@ import {
 } from './alphabetIndexHelpers';
 import { useDrawerTheme } from './Context';
 import { useDrawerTranslation } from './LanguageContext';
+import { bg, fg, themed } from './appearance';
 
 export { buildLetterStartMap, compareNames, findJumpIndexForLetter, INDEX_LETTERS, INDEX_MIN_ITEMS, indexLetter, pickLetterAtOffset };
 
@@ -216,8 +217,8 @@ export function AlphabetIndex({
   return (
     <>
       {activeLetter ? (
-        <View pointerEvents="none" style={[styles.indexBubble, { backgroundColor: colors.primary }]}>
-          <Text style={[styles.indexBubbleLabel, { color: colors.accent || '#FFFFFF' }]}>{activeLetter}</Text>
+        <View pointerEvents="none" style={[styles.indexBubble, { backgroundColor: bg(colors.primary) }]}>
+          <Text style={[styles.indexBubbleLabel, { color: fg(colors.accent || '#FFFFFF') }]}>{activeLetter}</Text>
         </View>
       ) : null}
       <View
@@ -236,9 +237,9 @@ export function AlphabetIndex({
             selectable={false}
             style={[
               styles.indexLetter,
-              { color: colors.muted },
+              { color: fg(colors.muted) },
               !available.has(letter) && styles.indexLetterDisabled,
-              activeLetter === letter && { color: colors.primary },
+              activeLetter === letter && { color: fg(colors.primary) },
             ]}
           >
             {letter}
@@ -249,12 +250,12 @@ export function AlphabetIndex({
   );
 }
 
-export const alphabetIndexStyles = StyleSheet.create({
+export const alphabetIndexStyles = themed(StyleSheet.create({
   listArea: { flex: 1, minHeight: 0 },
   listContentWithIndex: { paddingRight: 26 },
-});
+}));
 
-const styles = StyleSheet.create({
+const styles = themed(StyleSheet.create({
   indexRail: {
     position: 'absolute',
     top: 6,
@@ -282,4 +283,4 @@ const styles = StyleSheet.create({
     opacity: 0.92,
   },
   indexBubbleLabel: { fontSize: 28, fontWeight: '700' },
-});
+}));

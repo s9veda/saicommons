@@ -4,7 +4,25 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api, apiConfig, loadToken, logout, readSsoPresenceMarker, setToken, subscribeSsoSync, type User } from './src/api';
-import { Button, ErrorText, defaultTheme as colors, ProfileButton, ProfileDrawer, DrawerThemeProvider, DrawerLanguageProvider, configureApi, createTheme, createTranslator, useDrawerTranslation, useLanguagePreference } from '@saicommons/drawer';
+import {
+  Button,
+  ErrorText,
+  defaultTheme as colors,
+  ProfileButton,
+  ProfileDrawer,
+  DrawerThemeProvider,
+  DrawerLanguageProvider,
+  configureApi,
+  createTheme,
+  createTranslator,
+  useDrawerTranslation,
+  useLanguagePreference,
+  ThemeRoot,
+  ThemeToggle,
+  useAppearance,
+  bg,
+  fg,
+} from '@saicommons/drawer';
 import { getDeviceLanguages, readLanguagePreference, writeLanguagePreference } from './language';
 
 configureApi(apiConfig);
@@ -45,6 +63,8 @@ export default function App() {
 }
 
 function AdminApp({ language }: { language: import('@saicommons/drawer').LanguageSettings }) {
+  // The screen reads colors while rendering, so it follows the mode itself.
+  useAppearance();
   const insets = useSafeAreaInsets();
   const t = useDrawerTranslation();
   const enableRegistration = process.env.EXPO_PUBLIC_ENABLE_SELF_REGISTRATION === 'true';
@@ -152,14 +172,14 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
   } else if (!me) {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-        <Text style={{ color: colors.muted, marginBottom: 16 }}>{t('signedOutDescription')}</Text>
+        <Text style={{ color: fg(colors.muted), marginBottom: 16 }}>{t('signedOutDescription')}</Text>
         <View style={{ alignSelf: 'flex-start' }}><Button title={t('signIn')} onPress={() => setProfileOpen(true)} /></View>
       </View>
     );
   } else {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-        <Text accessibilityRole="header" style={{ color: colors.text, fontSize: 24, fontWeight: '700', textAlign: 'center' }}>
+        <Text accessibilityRole="header" style={{ color: fg(colors.text), fontSize: 24, fontWeight: '700', textAlign: 'center' }}>
           {t('welcome')}
         </Text>
       </View>
@@ -167,48 +187,53 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <StatusBar style="light" />
-      <View style={{ backgroundColor: colors.primary, paddingTop: insets.top }}>
+    <ThemeRoot>
+      <View style={{ flex: 1, backgroundColor: bg('#FFFFFF') }}>
+        <StatusBar style="light" />
+        <View style={{ backgroundColor: bg(colors.primary), paddingTop: insets.top }}>
+          {!booting && !restoreError && (
+            <View style={{ width: '100%', maxWidth: 960, minHeight: 48, alignSelf: 'center', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}>
+                <Image accessibilityLabel="Sri Sathya Sai Baba" source={require('./assets/sai.webp')} resizeMode="cover"
+                  style={{ width: 38, height: 38, borderRadius: 19, marginRight: 8 }} />
+                <Image accessibilityLabel="Sai values logo" source={require('./assets/sai-values-logo-transparent.png')} resizeMode="contain"
+                  style={{ width: 38, height: 38 }} />
+              </View>
+              <View pointerEvents="none" style={{ position: 'absolute', left: 110, right: 110, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+                <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: fg(colors.white), fontSize: 15, fontWeight: '600', textAlign: 'center' }}>Admin</Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ThemeToggle />
+                <ProfileButton user={me} onPress={() => setProfileOpen(true)} />
+              </View>
+            </View>
+          )}
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}>
+          {content}
+          {Platform.OS === 'web' && (
+            <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
+              <Text style={{ color: fg(colors.muted) }}>
+                {React.createElement('a', { href: '/privacy.html', style: { color: 'inherit', font: 'inherit' } }, t('privacy'))}
+              </Text>
+            </View>
+          )}
+        </ScrollView>
         {!booting && !restoreError && (
-          <View style={{ width: '100%', maxWidth: 960, minHeight: 48, alignSelf: 'center', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}>
-              <Image accessibilityLabel="Sri Sathya Sai Baba" source={require('./assets/sai.webp')} resizeMode="cover"
-                style={{ width: 38, height: 38, borderRadius: 19, marginRight: 8 }} />
-              <Image accessibilityLabel="Sai values logo" source={require('./assets/sai-values-logo-transparent.png')} resizeMode="contain"
-                style={{ width: 38, height: 38 }} />
-            </View>
-            <View pointerEvents="none" style={{ position: 'absolute', left: 110, right: 110, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-              <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: colors.white, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>Admin</Text>
-            </View>
-            <ProfileButton user={me} onPress={() => setProfileOpen(true)} />
-          </View>
+          <ProfileDrawer visible={profileOpen} user={me} onClose={() => setProfileOpen(false)}
+            onSignedIn={(user) => {
+              void readSsoPresenceMarker().then((marker) => { ssoMarkerRef.current = marker; });
+              setMe(user);
+              setProfileOpen(false);
+            }} onSignOut={signOut}
+            enableManagement
+            enableRegistration={enableRegistration}
+            onManagementChanged={refreshAfterManagement}
+            language={language}
+            signedOutDescription={t(enableRegistration ? 'registrationDescription' : 'signedOutDescription')}
+            authConfig={{ enableReviewLogin: true, enableReviewLoginOnWeb: true }} />
         )}
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}>
-        {content}
-        {Platform.OS === 'web' && (
-          <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-            <Text style={{ color: colors.muted }}>
-              {React.createElement('a', { href: '/privacy.html', style: { color: 'inherit', font: 'inherit' } }, t('privacy'))}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
-      {!booting && !restoreError && (
-        <ProfileDrawer visible={profileOpen} user={me} onClose={() => setProfileOpen(false)}
-          onSignedIn={(user) => {
-            void readSsoPresenceMarker().then((marker) => { ssoMarkerRef.current = marker; });
-            setMe(user);
-            setProfileOpen(false);
-          }} onSignOut={signOut}
-          enableManagement
-          enableRegistration={enableRegistration}
-          onManagementChanged={refreshAfterManagement}
-          language={language}
-          signedOutDescription={t(enableRegistration ? 'registrationDescription' : 'signedOutDescription')}
-          authConfig={{ enableReviewLogin: true, enableReviewLoginOnWeb: true }} />
-      )}
-    </View>
+    </ThemeRoot>
   );
 }

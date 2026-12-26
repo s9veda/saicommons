@@ -12,6 +12,7 @@ import { getDrawerStyles } from './DrawerStyles';
 import { createStyles } from './ui';
 import { useDrawerTranslation } from './LanguageContext';
 import type { TranslationKey } from './translations';
+import { bg, fg, line } from './appearance';
 
 const fieldLabelStyle = { fontSize: 12 };
 type AuthSection = 'signin' | 'signup' | 'review';
@@ -59,7 +60,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   const enableReviewLogin = authConfig?.enableReviewLogin === true
     && (Platform.OS === 'ios' || Platform.OS === 'android' || (Platform.OS === 'web' && authConfig.enableReviewLoginOnWeb === true));
   const selectedCenter = centers?.find((center) => center.id === centerId);
-  const sectionStyle = { backgroundColor: theme.surface, borderRadius: 8, paddingHorizontal: 16, borderWidth: 1, borderColor: theme.border, marginBottom: 12 };
+  const sectionStyle = { backgroundColor: bg(theme.surface), borderRadius: 8, paddingHorizontal: 16, borderWidth: 1, borderColor: line(theme.border), marginBottom: 12 };
   const remaining = retryAt === null ? null : Math.max(0, Math.ceil((retryAt - clock) / 1000));
   const countdown = remaining === null ? '' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
   const retryLabel = remaining !== null && remaining > 0 ? translateAuth?.('retryCountdown') : undefined;
@@ -168,9 +169,9 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
         style={{ minHeight: expanded ? 44 : 54, paddingVertical: expanded ? 0 : 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Text accessibilityRole="header" style={[drawerStyles.sectionTitle]}>{t(label)}</Text>
-          {!expanded && <Text style={{ color: theme.muted, fontSize: 10, marginTop: 4 }}>{t(hint)}</Text>}
+          {!expanded && <Text style={{ color: fg(theme.muted), fontSize: 10, marginTop: 4 }}>{t(hint)}</Text>}
         </View>
-        <ChevronDown color={theme.muted} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+        <ChevronDown color={fg(theme.muted)} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
       </Pressable>
     );
   }
@@ -181,7 +182,7 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
       <Field label={t('email')} labelStyle={fieldLabelStyle} value={verification.email} editable={false} />
       {verification.pendingMessage ? <ErrorText message={verification.pendingMessage} /> : (
         <>
-          <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 12, lineHeight: 19 }}>{t('sent')}</Text>
+          <Text style={{ color: fg(theme.muted), fontSize: 12, marginBottom: 12, lineHeight: 19 }}>{t('sent')}</Text>
           <Field label={t('verify')} labelStyle={fieldLabelStyle} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" onSubmitEditing={verify} />
           <View style={{ gap: 8 }}>
             <Button title={busy ? t('verifying') : t('verify')} onPress={verify} disabled={busy || !/^\d{6}$/.test(code.trim())} />
@@ -197,9 +198,9 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
   return (
     <DrawerThemeProvider theme={theme}>
       <View>
-        <View style={{ backgroundColor: theme.surface, borderRadius: 8, padding: 20, borderWidth: 1, borderColor: theme.border, alignItems: 'center', marginBottom: 14 }}>
-          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: theme.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-            <CircleUserRound color={theme.primary} size={26} />
+        <View style={{ backgroundColor: bg(theme.surface), borderRadius: 8, padding: 20, borderWidth: 1, borderColor: line(theme.border), alignItems: 'center', marginBottom: 14 }}>
+          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: bg(theme.primaryLight), alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+            <CircleUserRound color={fg(theme.primary)} size={26} />
           </View>
           <Text accessibilityRole="header" style={drawerStyles.name}>{t('signedOut')}</Text>
           {signedOutDescription ? <Text style={[drawerStyles.email, { lineHeight: 20, marginTop: 8 }]}>{signedOutDescription}</Text> : null}
@@ -230,38 +231,38 @@ export function LoginScreen({ onSignedIn, theme: themeOverride, authConfig, sign
                     <View style={{ marginBottom: 12 }}>
                       <Text style={[styles.label, fieldLabelStyle]}>{t('center')}</Text>
                       {centersError ? <><ErrorText message={centersError} /><Button title={t('retry')} kind="secondary" onPress={() => setCentersRevision((n) => n + 1)} /></> :
-                        centers === null ? <ActivityIndicator accessibilityLabel={t('loadingCenters')} color={theme.primary} /> :
-                          centers.length === 0 ? <Text style={{ color: theme.muted, fontSize: 12 }}>{t('noCenters')}</Text> : (
+                        centers === null ? <ActivityIndicator accessibilityLabel={t('loadingCenters')} color={fg(theme.primary)} /> :
+                          centers.length === 0 ? <Text style={{ color: fg(theme.muted), fontSize: 12 }}>{t('noCenters')}</Text> : (
                             <>
                               <Pressable accessibilityRole="button" accessibilityLabel={selectedCenter ? `${t('center')}: ${selectedCenter.name}` : t('center')}
                                 accessibilityState={{ expanded: centersOpen, disabled: busy }} disabled={busy}
                                 onPress={() => setCentersOpen(!centersOpen)}
-                                style={{ minHeight: 44, borderWidth: 1, borderColor: theme.border, borderRadius: 6, backgroundColor: theme.surface, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                style={{ minHeight: 44, borderWidth: 1, borderColor: line(theme.border), borderRadius: 6, backgroundColor: bg(theme.surface), paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                                 {selectedCenter ? (
                                   <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                                     {selectedCenter.badge_text_color ? (
                                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: selectedCenter.badge_text_color }} />
                                     ) : null}
-                                    <Text numberOfLines={1} style={{ color: selectedCenter.badge_text_color || theme.text, fontSize: 14, fontWeight: '400', flex: 1 }}>
+                                    <Text numberOfLines={1} style={{ color: fg(selectedCenter.badge_text_color || theme.text), fontSize: 14, fontWeight: '400', flex: 1 }}>
                                       {selectedCenter.name}
                                     </Text>
                                   </View>
                                 ) : (
-                                  <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 14, flex: 1 }}>
+                                  <Text numberOfLines={1} style={{ color: fg(theme.muted), fontSize: 14, flex: 1 }}>
                                     {t('center')}
                                   </Text>
                                 )}
-                                <ChevronDown color={theme.muted} size={16} />
+                                <ChevronDown color={fg(theme.muted)} size={16} />
                               </Pressable>
                               {centersOpen && (
-                                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 180, borderWidth: 1, borderColor: theme.border, borderRadius: 6, backgroundColor: theme.surface, marginTop: 4 }}>
+                                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 180, borderWidth: 1, borderColor: line(theme.border), borderRadius: 6, backgroundColor: bg(theme.surface), marginTop: 4 }}>
                                   {centers.map((center) => (
                                     <Pressable key={center.id} accessibilityRole="radio" accessibilityState={{ checked: centerId === center.id, disabled: busy }} disabled={busy}
                                       onPress={() => { setCenterId(center.id); setCentersOpen(false); }} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}>
                                       {center.badge_text_color ? (
                                         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: center.badge_text_color }} />
                                       ) : null}
-                                      <Text style={{ color: center.badge_text_color || (centerId === center.id ? theme.primary : theme.text), fontSize: 14, fontWeight: '400' }}>{center.name}</Text>
+                                      <Text style={{ color: fg(center.badge_text_color || (centerId === center.id ? theme.primary : theme.text)), fontSize: 14, fontWeight: '400' }}>{center.name}</Text>
                                     </Pressable>
                                   ))}
                                 </ScrollView>

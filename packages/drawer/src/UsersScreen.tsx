@@ -7,6 +7,7 @@ import { AddButton, Badge, Button, Check, Chip, ErrorText, Field, FormModal, Man
 import { useDrawerTranslation } from './LanguageContext';
 import { createTranslator, type Translate, type TranslationKey } from './translations';
 import { UserMergeModal } from './UserMergeModal';
+import { bg, fg, line } from './appearance';
 
 const ROLES = ['all', 'admin', 'editor', 'viewer'] as const;
 const ROLE_KEYS = { all: 'allRoles', admin: 'roleAdmin', editor: 'roleEditor', viewer: 'viewer' } as const;
@@ -89,13 +90,13 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
         borderRadius: 19,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: mergeMode ? colors.primary : `${colors.primary}22`,
+        backgroundColor: bg(mergeMode ? colors.primary : `${colors.primary}22`),
         borderWidth: mergeMode ? 0 : 1,
-        borderColor: colors.primary,
+        borderColor: line(colors.primary),
         opacity: pressed ? 0.75 : 1,
       })}
     >
-      <GitMerge color={mergeMode ? colors.white : colors.primary} size={18} />
+      <GitMerge color={fg(mergeMode ? colors.white : colors.primary)} size={18} />
     </Pressable>
   );
 
@@ -189,8 +190,8 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
               {centers.map((c) => <Chip key={c.id} label={c.name} color={c.badge_text_color} selected={centerFilter === c.id} onPress={() => setCenterFilter(centerFilter === c.id ? null : c.id)} />)}
             </View>
             {mergeMode ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.primary, backgroundColor: `${colors.primary}12` }}>
-                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600', flex: 1 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10, marginBottom: 8, borderRadius: 8, borderWidth: 1, borderColor: line(colors.primary), backgroundColor: bg(`${colors.primary}12`) }}>
+                <Text style={{ color: fg(colors.text), fontSize: 13, fontWeight: '600', flex: 1 }}>
                   {t('selectedCount', { count: selectedIds.size })}
                 </Text>
                 {selectedIds.size > 0 ? (
@@ -198,9 +199,9 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                     accessibilityRole="button"
                     accessibilityLabel={t('clearSelection')}
                     onPress={() => setSelectedIds(new Set())}
-                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
+                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: line(colors.border), backgroundColor: bg(colors.surface) }}
                   >
-                    <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>{t('clearSelection')}</Text>
+                    <Text style={{ color: fg(colors.text), fontSize: 12, fontWeight: '600' }}>{t('clearSelection')}</Text>
                   </Pressable>
                 ) : null}
                 <Pressable
@@ -208,18 +209,18 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                   accessibilityLabel={t('mergeSelected')}
                   disabled={selectedIds.size < 2}
                   onPress={() => setShowMergeModal(true)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: colors.primary, opacity: selectedIds.size < 2 ? 0.45 : 1 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: bg(colors.primary), opacity: selectedIds.size < 2 ? 0.45 : 1 }}
                 >
-                  <GitMerge color={colors.white} size={14} />
-                  <Text style={{ color: colors.white, fontSize: 12, fontWeight: '700' }}>{t('mergeSelected')}</Text>
+                  <GitMerge color={fg(colors.white)} size={14} />
+                  <Text style={{ color: fg(colors.white), fontSize: 12, fontWeight: '700' }}>{t('mergeSelected')}</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('cancel')}
                   onPress={exitMergeMode}
-                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: line(colors.border), backgroundColor: bg(colors.surface) }}
                 >
-                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600' }}>{t('cancel')}</Text>
+                  <Text style={{ color: fg(colors.text), fontSize: 12, fontWeight: '600' }}>{t('cancel')}</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -237,8 +238,8 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                 {mergeMode ? (
                   <View style={{ paddingRight: 8, opacity: canSelect ? 1 : 0.35 }}>
                     {isSelected
-                      ? <CheckSquare color={colors.primary} size={20} />
-                      : <Square color={colors.muted} size={20} />}
+                      ? <CheckSquare color={fg(colors.primary)} size={20} />
+                      : <Square color={fg(colors.muted)} size={20} />}
                   </View>
                 ) : null}
                 <View style={managementStyles.rowCopy}>
@@ -255,8 +256,8 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                   ) : (
                     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                        <MailX color={dangerColor} size={11} strokeWidth={2} />
-                        <Text numberOfLines={1} style={{ color: dangerColor, fontSize: 10, fontWeight: '400' }}>{t('noEmail')}</Text>
+                        <MailX color={fg(dangerColor)} size={11} strokeWidth={2} />
+                        <Text numberOfLines={1} style={{ color: fg(dangerColor), fontSize: 10, fontWeight: '400' }}>{t('noEmail')}</Text>
                       </View>
                       <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
                     </View>
@@ -280,7 +281,7 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                 accessibilityLabel={user.name}
                 disabled={!canSelect}
                 onPress={() => toggleMergeSelection(user.id)}
-                style={[managementStyles.row, !canSelect && { opacity: 0.45 }, isSelected && { backgroundColor: `${colors.primary}10` }]}
+                style={[managementStyles.row, !canSelect && { opacity: 0.45 }, isSelected && { backgroundColor: bg(`${colors.primary}10`) }]}
               >
                 {rowContent}
               </Pressable>
@@ -453,7 +454,7 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
         placeholder={t('noCentersSelected')}
         hint={t('centersHint')}
       />
-      {centers.length === 0 && <Text style={{ color: colors.muted }}>{t('noCentersYet')}</Text>}
+      {centers.length === 0 && <Text style={{ color: fg(colors.muted) }}>{t('noCentersYet')}</Text>}
       <ErrorText message={error} />
       <View style={{ gap: 8, marginTop: 12 }}>
         <Button title={t(user ? 'saveChanges' : 'addUser')} onPress={save} disabled={busy || !name.trim()} />

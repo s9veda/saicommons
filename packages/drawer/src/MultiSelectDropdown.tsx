@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { useDrawerTheme } from './Context';
 import { useDrawerTranslation } from './LanguageContext';
 import { createTheme, type DrawerTheme } from './theme';
+import { fg, themed } from './appearance';
 
 /**
  * MultiSelectOption - Generic option for MultiSelectDropdown
@@ -58,7 +59,7 @@ export interface MultiSelectDropdownProps<T = string> {
 }
 
 function createDropdownStyles(colors: DrawerTheme) {
-  return StyleSheet.create({
+  return themed(StyleSheet.create({
     trigger: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -262,7 +263,7 @@ function createDropdownStyles(colors: DrawerTheme) {
       fontWeight: '700',
       fontSize: 14,
     },
-  });
+  }));
 }
 
 /**
@@ -384,7 +385,7 @@ export function MultiSelectDropdown<T = string>({
           </Text>
         </View>
         <ChevronDown
-          color={colors.muted}
+          color={fg(colors.muted)}
           size={16}
           style={{ transform: [{ rotate: modalVisible ? '180deg' : '0deg' }] }}
         />
@@ -416,20 +417,20 @@ export function MultiSelectDropdown<T = string>({
                 hitSlop={8}
                 style={({ pressed }) => [styles.closeButton, pressed && { opacity: 0.7 }]}
               >
-                <X color={colors.text} size={18} />
+                <X color={fg(colors.text)} size={18} />
               </Pressable>
             </View>
             {hint ? <Text style={styles.hint}>{hint}</Text> : null}
             {showSearch ? (
               <View style={styles.searchWrap}>
-                <Search color={colors.muted} size={15} />
+                <Search color={fg(colors.muted)} size={15} />
                 <TextInput
                   accessibilityLabel={resolvedSearchPlaceholder}
                   autoCapitalize="none"
                   autoCorrect={false}
                   onChangeText={setQuery}
                   placeholder={resolvedSearchPlaceholder}
-                  placeholderTextColor={colors.muted}
+                  placeholderTextColor={fg(colors.muted)}
                   style={styles.searchInput}
                   value={query}
                 />
@@ -440,7 +441,7 @@ export function MultiSelectDropdown<T = string>({
                     hitSlop={8}
                     onPress={() => setQuery('')}
                   >
-                    <X color={colors.muted} size={15} />
+                    <X color={fg(colors.muted)} size={15} />
                   </Pressable>
                 ) : null}
               </View>
@@ -478,7 +479,7 @@ export function MultiSelectDropdown<T = string>({
                               </View>
                             </View>
                             <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-                              {isSelected ? <Check color={colors.white} size={14} strokeWidth={2.6} /> : null}
+                              {isSelected ? <Check color={fg(colors.white)} size={14} strokeWidth={2.6} /> : null}
                             </View>
                           </>
                         )}

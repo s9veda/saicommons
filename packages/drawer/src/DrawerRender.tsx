@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, ViewSt
 import { ArrowRight, BadgeCheck, Building2, ChevronDown, Inbox, LogOut, MessageSquare, ShieldCheck, UsersRound, X } from 'lucide-react-native';
 import type { User } from './types';
 import { createTranslator, type Translate } from './translations';
+import { bg, fg, line, themed } from './appearance';
 
 const english = createTranslator('en');
 
@@ -11,7 +12,7 @@ export function renderDefaultHeader(styles: any, colors: any, close: () => void,
     <>
       <Text accessibilityRole="header" style={styles.title}>{t('profile')}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={t('closeProfile')} onPress={close} disabled={busy} style={styles.close}>
-        <X color={colors.white} size={19} />
+        <X color={fg(colors.white)} size={19} />
       </Pressable>
     </>
   );
@@ -21,7 +22,7 @@ export function renderStatusBadge(colors: any, styles: any, user: User, t: Trans
   if (user.is_admin) {
     return (
       <>
-        <ShieldCheck color={colors.primary} size={12} />
+        <ShieldCheck color={fg(colors.primary)} size={12} />
         <Text style={styles.statusText}>{t('administrator')}</Text>
       </>
     );
@@ -29,14 +30,14 @@ export function renderStatusBadge(colors: any, styles: any, user: User, t: Trans
   if (user.editor_for.length > 0) {
     return (
       <>
-        <BadgeCheck color={colors.primary} size={12} />
+        <BadgeCheck color={fg(colors.primary)} size={12} />
         <Text style={styles.statusText}>{t('centerEditor')}</Text>
       </>
     );
   }
   return (
     <>
-      <Building2 color={colors.primary} size={12} />
+      <Building2 color={fg(colors.primary)} size={12} />
       <Text style={styles.statusText}>{t('centerMember')}</Text>
     </>
   );
@@ -46,7 +47,7 @@ export function renderDefaultAccessSection(styles: any, colors: any, user: User,
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
-        <ShieldCheck color={colors.primary} size={16} />
+        <ShieldCheck color={fg(colors.primary)} size={16} />
         <Text style={styles.sectionTitle}>{t('access')}</Text>
       </View>
       <View style={styles.statusLine}>
@@ -91,7 +92,7 @@ export function renderCenterAccessSection(styles: any, colors: any, user: User, 
                 paddingHorizontal: 5,
                 paddingVertical: 1,
                 borderRadius: 999,
-                color: colors.white,
+                color: fg(colors.white),
                 backgroundColor: lightenHex(color),
                 overflow: 'hidden',
               }}
@@ -106,15 +107,15 @@ export function renderCenterAccessSection(styles: any, colors: any, user: User, 
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeading}>
-        <Building2 color={colors.primary} size={16} />
+        <Building2 color={fg(colors.primary)} size={16} />
         <Text style={styles.sectionTitle}>{t('centerAccess')}</Text>
       </View>
-      {loading ? <ActivityIndicator color={colors.primary} /> : (
+      {loading ? <ActivityIndicator color={fg(colors.primary)} /> : (
         <>
           {error ? (
             <View>
-              <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>
-              <Pressable accessibilityRole="button" onPress={retry}><Text style={{ color: colors.primary }}>{t('retry')}</Text></Pressable>
+              <Text accessibilityRole="alert" style={{ color: fg(colors.danger) }}>{error}</Text>
+              <Pressable accessibilityRole="button" onPress={retry}><Text style={{ color: fg(colors.primary) }}>{t('retry')}</Text></Pressable>
             </View>
           ) : null}
           <Text style={styles.label}>{t('editorFor')}</Text>
@@ -129,10 +130,10 @@ export function renderCenterAccessSection(styles: any, colors: any, user: User, 
 
 export function renderManagementButton(styles: any, colors: any, section: 'centers' | 'users' | 'feedback', onPress: () => void, t: Translate = english) {
   const icon = section === 'centers'
-    ? <Building2 color={colors.primary} size={17} />
+    ? <Building2 color={fg(colors.primary)} size={17} />
     : section === 'feedback'
-      ? <Inbox color={colors.primary} size={17} />
-      : <UsersRound color={colors.primary} size={17} />;
+      ? <Inbox color={fg(colors.primary)} size={17} />
+      : <UsersRound color={fg(colors.primary)} size={17} />;
   const titleKey = section === 'centers' ? 'manageCenters' : section === 'feedback' ? 'manageFeedback' : 'manageUsers';
   const hintKey = section === 'centers' ? 'centersAndEditors' : section === 'feedback' ? 'feedbackAndNotes' : 'usersAndAccess';
   return (
@@ -140,11 +141,11 @@ export function renderManagementButton(styles: any, colors: any, section: 'cente
       {icon}
       <View style={{ flex: 1 }}>
         <Text style={styles.sectionTitle}>{t(titleKey)}</Text>
-        <Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>
+        <Text style={{ color: fg(colors.muted), fontSize: 10, marginTop: 4 }}>
           {t(hintKey)}
         </Text>
       </View>
-      <ArrowRight color={colors.muted} size={16} />
+      <ArrowRight color={fg(colors.muted)} size={16} />
     </Pressable>
   );
 }
@@ -152,15 +153,15 @@ export function renderManagementButton(styles: any, colors: any, section: 'cente
 export function renderSignOutButton(styles: any, colors: any, signOut: () => void, busy: boolean, t: Translate = english) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void signOut()} style={styles.signOut}>
-      {busy ? <ActivityIndicator color={colors.danger} /> : <LogOut color={colors.danger} size={17} />}
-      <Text style={{ color: colors.danger, fontWeight: '600' }}>{t('signOut')}</Text>
+      {busy ? <ActivityIndicator color={fg(colors.danger)} /> : <LogOut color={fg(colors.danger)} size={17} />}
+      <Text style={{ color: fg(colors.danger), fontWeight: '600' }}>{t('signOut')}</Text>
     </Pressable>
   );
 }
 
 export function renderErrorText(styles: any, colors: any, error: string) {
   if (!error) return null;
-  return <Text accessibilityRole="alert" style={{ color: colors.danger, marginTop: 10 }}>{error}</Text>;
+  return <Text accessibilityRole="alert" style={{ color: fg(colors.danger), marginTop: 10 }}>{error}</Text>;
 }
 
 type FeedbackCategory = 'bug' | 'feature' | 'improvement' | 'question' | 'other';
@@ -267,7 +268,7 @@ export function FeedbackForm({ styles, colors, t, onSubmit }: FeedbackFormProps)
           style={styles.feedbackSelect}
         >
           <Text numberOfLines={1} style={styles.feedbackSelectText}>{selectedCategory.label}</Text>
-          <ChevronDown color={colors.muted} size={16} style={{ transform: [{ rotate: categoryOpen ? '180deg' : '0deg' }] }} />
+          <ChevronDown color={fg(colors.muted)} size={16} style={{ transform: [{ rotate: categoryOpen ? '180deg' : '0deg' }] }} />
         </Pressable>
         {categoryOpen && (
           <View style={styles.feedbackSelectMenu}>
@@ -297,7 +298,7 @@ export function FeedbackForm({ styles, colors, t, onSubmit }: FeedbackFormProps)
           multiline
           onChangeText={setMessage}
           placeholder={t('feedbackPlaceholder')}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={fg(colors.muted)}
           style={[styles.feedbackInput, styles.feedbackInputMultiline]}
           textAlignVertical="top"
           value={message}
@@ -313,7 +314,7 @@ export function FeedbackForm({ styles, colors, t, onSubmit }: FeedbackFormProps)
           keyboardType="email-address"
           onChangeText={setEmail}
           placeholder={t('feedbackEmailPlaceholder')}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={fg(colors.muted)}
           style={styles.feedbackInput}
           value={email}
         />
@@ -328,7 +329,7 @@ export function FeedbackForm({ styles, colors, t, onSubmit }: FeedbackFormProps)
           maxLength={2}
           onChangeText={setCaptchaAnswer}
           placeholder={t('feedbackCaptchaPlaceholder')}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={fg(colors.muted)}
           style={styles.feedbackInput}
           value={captchaAnswer}
         />
@@ -348,7 +349,7 @@ export function FeedbackForm({ styles, colors, t, onSubmit }: FeedbackFormProps)
 }
 
 export function getFeedbackStyles(colors: any) {
-  return StyleSheet.create({
+  return themed(StyleSheet.create({
     feedbackBox: {},
     feedbackField: { marginBottom: 12 },
     feedbackLabel: { fontWeight: '600', marginBottom: 6, color: colors.text, fontSize: 12 },
@@ -366,7 +367,7 @@ export function getFeedbackStyles(colors: any) {
     feedbackSecondaryButtonLabel: { color: colors.primary, fontWeight: '700', fontSize: 14 },
     feedbackThanks: { color: colors.text, fontSize: 13, lineHeight: 19, marginBottom: 12 },
     feedbackError: { color: colors.danger, marginTop: 8, fontSize: 13 },
-  });
+  }));
 }
 
 export function renderUserIdentity(styles: any, colors: any, user: User, t: Translate = english) {
@@ -395,11 +396,11 @@ export function renderSendFeedbackSection(
   signedOut = false,
 ) {
   const sectionStyle = {
-    backgroundColor: colors.surface,
+    backgroundColor: bg(colors.surface),
     borderRadius: 8,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: line(colors.border),
     marginTop: signedOut ? 0 : 12,
     marginBottom: signedOut ? 12 : 0,
   };
@@ -415,12 +416,12 @@ export function renderSendFeedbackSection(
         onPress={onToggle}
         style={headerStyle}
       >
-        <MessageSquare color={colors.primary} size={17} />
+        <MessageSquare color={fg(colors.primary)} size={17} />
         <View style={{ flex: 1 }}>
           <Text accessibilityRole="header" style={styles.sectionTitle}>{t('sendFeedback')}</Text>
-          {!expanded && <Text style={{ color: colors.muted, fontSize: 10, marginTop: 4 }}>{t('sendFeedbackHint')}</Text>}
+          {!expanded && <Text style={{ color: fg(colors.muted), fontSize: 10, marginTop: 4 }}>{t('sendFeedbackHint')}</Text>}
         </View>
-        <ChevronDown color={colors.muted} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+        <ChevronDown color={fg(colors.muted)} size={16} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
       </Pressable>
       {expanded && (
         <View style={{ paddingBottom: 16 }}>

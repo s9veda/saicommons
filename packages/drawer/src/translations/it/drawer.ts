@@ -131,6 +131,9 @@ const it: { [K in keyof typeof en]: string } = {
   deleteAccountConfirm: 'Elimina definitivamente',
   deletingAccount: 'Eliminazione...',
   deleteAccountFailed: 'Impossibile eliminare il tuo account. Riprova.',
+  themeSystem: 'Tema: come il dispositivo',
+  themeLight: 'Tema: chiaro',
+  themeDark: 'Tema: scuro',
 };
 
 export default it;

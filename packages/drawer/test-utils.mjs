@@ -17,7 +17,10 @@ const dictionaries = Object.fromEntries(['en', 'es', 'hi', 'fr', 'it', 'ru', 'te
   `./${locale}/drawer`, load(`./src/translations/${locale}/drawer.ts`),
 ]));
 export const translations = load('./src/translations/index.ts', dictionaries);
+const identity = (value) => value;
+export const appearanceMock = { themed: identity, fg: identity, bg: identity, line: identity };
 export const languageMocks = {
+  './appearance': appearanceMock,
   './LanguageContext': {
     DrawerLanguageProvider: 'DrawerLanguageProvider',
     useDrawerTranslation: () => translations.createTranslator('en'),

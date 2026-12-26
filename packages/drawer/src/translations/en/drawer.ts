@@ -223,6 +223,9 @@ const en = {
   deleteAccountConfirm: 'Delete permanently',
   deletingAccount: 'Deleting...',
   deleteAccountFailed: 'Could not delete your account. Please try again.',
+  themeSystem: 'Theme: follows device',
+  themeLight: 'Theme: light',
+  themeDark: 'Theme: dark',
 };
 
 export default en;

@@ -5,6 +5,7 @@ import { useDrawerTheme } from './Context';
 import { createStyles } from './ui';
 import { useDrawerTranslation } from './LanguageContext';
 import { createTranslator, type Translate } from './translations';
+import { bg, fg, themed } from './appearance';
 
 export { Button } from './Button';
 export { AddButton } from './AddButton';
@@ -21,7 +22,7 @@ export function useManagementTheme() {
   const colors = useDrawerTheme();
   const { width } = useWindowDimensions();
   const isWideLayout = isWideManagementLayout(width);
-  const managementStyles = StyleSheet.create({
+  const managementStyles = themed(StyleSheet.create({
     content: { width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16 },
     row: {
       paddingVertical: 6,
@@ -36,7 +37,7 @@ export function useManagementTheme() {
     rowMeta: { color: colors.muted, fontSize: 10, marginTop: 1 },
     empty: { color: colors.muted, fontSize: 13, textAlign: 'center' as const, padding: 28 },
     formLabel: { color: colors.muted, fontSize: 10, fontWeight: '700' as const, letterSpacing: 1, marginTop: 12, marginBottom: 6 },
-  });
+  }));
   return { colors, managementStyles, isWideLayout };
 }
 
@@ -53,21 +54,21 @@ export function Chip({ label, selected, onPress, color, variant }: {
     ? variant === 'solid'
       ? { backgroundColor: lightenHex(color), borderColor: color }
       : variant === 'outline'
-        ? { backgroundColor: '#FFFFFF', borderColor: color }
+        ? { backgroundColor: bg('#FFFFFF'), borderColor: color }
         : {
-            backgroundColor: selected ? lightenHex(color) : '#FFFFFF',
+            backgroundColor: selected ? lightenHex(color) : bg('#FFFFFF'),
             borderColor: color,
           }
     : selected
-      ? { backgroundColor: '#ECECEC', borderColor: '#ECECEC' }
-      : { backgroundColor: '#FFFFFF' };
+      ? { backgroundColor: bg('#ECECEC'), borderColor: bg('#ECECEC') }
+      : { backgroundColor: bg('#FFFFFF') };
   const textColor = color
     ? variant === 'solid' || (variant !== 'outline' && selected)
       ? colors.white
-      : color
+      : fg(color)
     : selected
-      ? colors.text
-      : colors.muted;
+      ? fg(colors.text)
+      : fg(colors.muted);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }} style={[styles.chip, selected && styles.chipSelected, chipStyle]}>
       <Text style={{ color: textColor, fontWeight: '400', fontSize: 12 }}>{label}</Text>
@@ -86,7 +87,7 @@ export function Check({ label, value, onChange, disabled }: { label: string; val
       style={[styles.check, disabled && { opacity: 0.5 }]}
     >
       <View style={[styles.box, value && styles.boxChecked]}>{value ? <Text style={styles.tick}>✓</Text> : null}</View>
-      <Text style={{ flexShrink: 1, color: colors.text }}>{label}</Text>
+      <Text style={{ flexShrink: 1, color: fg(colors.text) }}>{label}</Text>
     </Pressable>
   );
 }
@@ -105,24 +106,24 @@ export function RowActions({ name, onEdit, onDelete, onApprove, onReject, onRest
   return (
     <View style={isWideLayout ? styles.rowActions : styles.rowActionsCompact}>
       {onApprove && <Pressable accessibilityRole="button" accessibilityLabel={t('approveNamed', { name })} onPress={onApprove} style={actionStyle}>
-        <CheckIcon color={mutedColor} size={17} strokeWidth={1.3} />
+        <CheckIcon color={fg(mutedColor)} size={17} strokeWidth={1.3} />
         {isWideLayout ? <Text style={styles.rowActionText}>{t('approve')}</Text> : null}
       </Pressable>}
       {onReject && <Pressable accessibilityRole="button" accessibilityLabel={t('rejectNamed', { name })} onPress={onReject} style={actionStyle}>
-        <X color={colors.danger} size={17} strokeWidth={1.3} />
-        {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('reject')}</Text> : null}
+        <X color={fg(colors.danger)} size={17} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={[styles.rowActionText, { color: fg(colors.danger) }]}>{t('reject')}</Text> : null}
       </Pressable>}
       {onRestore && <Pressable accessibilityRole="button" accessibilityLabel={t('restoreNamed', { name })} onPress={onRestore} style={actionStyle}>
-        <RotateCcw color={mutedColor} size={17} strokeWidth={1.3} />
+        <RotateCcw color={fg(mutedColor)} size={17} strokeWidth={1.3} />
         {isWideLayout ? <Text style={styles.rowActionText}>{t('restore')}</Text> : null}
       </Pressable>}
       {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={t('editNamed', { name })} onPress={onEdit} style={actionStyle}>
-        <Pencil color={mutedColor} size={16} strokeWidth={1.3} />
+        <Pencil color={fg(mutedColor)} size={16} strokeWidth={1.3} />
         {isWideLayout ? <Text style={styles.rowActionText}>{t('edit')}</Text> : null}
       </Pressable>}
       {onDelete && <Pressable accessibilityRole="button" accessibilityLabel={deleteAccessibilityLabel ?? t('deleteNamed', { name })} onPress={onDelete} style={actionStyle}>
-        <Trash2 color={colors.danger} size={17} strokeWidth={1.3} />
-        {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{deleteText ?? t('delete')}</Text> : null}
+        <Trash2 color={fg(colors.danger)} size={17} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={[styles.rowActionText, { color: fg(colors.danger) }]}>{deleteText ?? t('delete')}</Text> : null}
       </Pressable>}
     </View>
   );
@@ -148,7 +149,7 @@ export function Badge({ label, color, icon: Icon, variant }: {
   const rawColor = color || theme.primary;
   if (variant === 'outline') {
     return (
-      <Text style={[styles.badge, { color: rawColor, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: rawColor }]}>
+      <Text style={[styles.badge, { color: fg(rawColor), backgroundColor: bg('#FFFFFF'), borderWidth: 1, borderColor: rawColor }]}>
         {label}
       </Text>
     );
@@ -157,12 +158,12 @@ export function Badge({ label, color, icon: Icon, variant }: {
   if (Icon) {
     return (
       <View style={[styles.badge, styles.badgeWithIcon, { backgroundColor: badgeColor }]}>
-        <Text style={{ color: theme.white, fontSize: 10, lineHeight: 13, fontWeight: '400' }}>{label}</Text>
-        <Icon color={theme.white} size={10} />
+        <Text style={{ color: fg(theme.white), fontSize: 10, lineHeight: 13, fontWeight: '400' }}>{label}</Text>
+        <Icon color={fg(theme.white)} size={10} />
       </View>
     );
   }
-  return <Text style={[styles.badge, { color: theme.white, backgroundColor: badgeColor }]}>{label}</Text>;
+  return <Text style={[styles.badge, { color: fg(theme.white), backgroundColor: badgeColor }]}>{label}</Text>;
 }
 
 export function FormModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

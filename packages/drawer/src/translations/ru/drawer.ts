@@ -131,6 +131,9 @@ const ru: { [K in keyof typeof en]: string } = {
   deleteAccountConfirm: 'Удалить навсегда',
   deletingAccount: 'Удаление...',
   deleteAccountFailed: 'Не удалось удалить аккаунт. Повторите попытку.',
+  themeSystem: 'Тема: как на устройстве',
+  themeLight: 'Тема: светлая',
+  themeDark: 'Тема: тёмная',
 };
 
 export default ru;

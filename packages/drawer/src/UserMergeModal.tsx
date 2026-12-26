@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError, type Center, type User } from './api';
 import { Badge, Button, ErrorText, FormModal, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
+import { bg, fg, line, themed } from './appearance';
 
 export interface UserMergeModalProps {
   selectedUsers: User[];
@@ -55,12 +56,12 @@ export function UserMergeModal({ selectedUsers, centers, me, onClose, onConfirm 
 
   return (
     <FormModal title={t('mergeUsersTitle')} onClose={onClose}>
-      <View style={[styles.warningBox, { borderColor: `${dangerColor}66`, backgroundColor: `${dangerColor}14` }]}>
-        <GitMerge color={dangerColor} size={16} />
-        <Text style={[styles.warningText, { color: dangerColor }]}>{t('mergeWarning')}</Text>
+      <View style={[styles.warningBox, { borderColor: line(`${dangerColor}66`), backgroundColor: bg(`${dangerColor}14`) }]}>
+        <GitMerge color={fg(dangerColor)} size={16} />
+        <Text style={[styles.warningText, { color: fg(dangerColor) }]}>{t('mergeWarning')}</Text>
       </View>
 
-      <Text style={[styles.sectionLabel, { color: colors.muted }]}>{t('selectPrimaryUser')}</Text>
+      <Text style={[styles.sectionLabel, { color: fg(colors.muted) }]}>{t('selectPrimaryUser')}</Text>
       <View style={styles.list}>
         {selectedUsers.map((user) => {
           const selected = targetId === user.id;
@@ -74,27 +75,27 @@ export function UserMergeModal({ selectedUsers, centers, me, onClose, onConfirm 
               style={[
                 styles.option,
                 {
-                  borderColor: selected ? colors.primary : colors.border,
-                  backgroundColor: selected ? `${colors.primary}14` : colors.surface,
+                  borderColor: line(selected ? colors.primary : colors.border),
+                  backgroundColor: bg(selected ? `${colors.primary}14` : colors.surface),
                 },
               ]}
             >
-              <View style={[styles.radioOuter, { borderColor: selected ? colors.primary : colors.muted }]}>
-                {selected ? <View style={[styles.radioInner, { backgroundColor: colors.primary }]} /> : null}
+              <View style={[styles.radioOuter, { borderColor: line(selected ? colors.primary : colors.muted) }]}>
+                {selected ? <View style={[styles.radioInner, { backgroundColor: bg(colors.primary) }]} /> : null}
               </View>
               <View style={styles.optionCopy}>
-                <Text numberOfLines={1} style={[styles.optionName, { color: colors.text }]}>
+                <Text numberOfLines={1} style={[styles.optionName, { color: fg(colors.text) }]}>
                   {user.name}{user.id === me.id ? ` (${t('you')})` : ''}
                 </Text>
                 {email ? (
-                  <Text numberOfLines={1} style={[styles.optionMeta, { color: colors.muted }]}>
+                  <Text numberOfLines={1} style={[styles.optionMeta, { color: fg(colors.muted) }]}>
                     {email} · {user.role}
                   </Text>
                 ) : (
                   <View style={styles.noEmailRow}>
-                    <MailX color={dangerColor} size={11} strokeWidth={2} />
-                    <Text style={[styles.noEmailText, { color: dangerColor }]}>{t('noEmail')}</Text>
-                    <Text style={[styles.optionMeta, { color: colors.muted }]}>· {user.role}</Text>
+                    <MailX color={fg(dangerColor)} size={11} strokeWidth={2} />
+                    <Text style={[styles.noEmailText, { color: fg(dangerColor) }]}>{t('noEmail')}</Text>
+                    <Text style={[styles.optionMeta, { color: fg(colors.muted) }]}>· {user.role}</Text>
                   </View>
                 )}
                 {user.associated_centers.length > 0 ? (
@@ -116,16 +117,16 @@ export function UserMergeModal({ selectedUsers, centers, me, onClose, onConfirm 
       ) : null}
 
       {targetUser && !selfAdminDeleted ? (
-        <View style={[styles.previewBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-          <Text style={[styles.previewHeading, { color: colors.text }]}>
+        <View style={[styles.previewBox, { borderColor: line(colors.border), backgroundColor: bg(colors.surface) }]}>
+          <Text style={[styles.previewHeading, { color: fg(colors.text) }]}>
             {t('usersToBeDeleted', { count: usersToDelete.length })}
           </Text>
-          <Text style={[styles.previewBody, { color: dangerColor }]}>
+          <Text style={[styles.previewBody, { color: fg(dangerColor) }]}>
             {usersToDelete.map((u) => u.name).join(', ')}
           </Text>
           {addedCenters.length > 0 ? (
             <>
-              <Text style={[styles.previewHeading, { color: colors.text, marginTop: 10 }]}>
+              <Text style={[styles.previewHeading, { color: fg(colors.text), marginTop: 10 }]}>
                 {t('centersToBeCombined')}
               </Text>
               <View style={styles.badges}>
@@ -157,7 +158,7 @@ export function UserMergeModal({ selectedUsers, centers, me, onClose, onConfirm 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(StyleSheet.create({
   warningBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -257,4 +258,4 @@ const styles = StyleSheet.create({
   actionBtn: {
     flex: 1,
   },
-});
+}));

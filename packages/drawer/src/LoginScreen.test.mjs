@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { languageMocks } from '../test-utils.mjs';
+import { appearanceMock, languageMocks } from '../test-utils.mjs';
 
 const source = readFileSync(new URL('./LoginScreen.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
@@ -15,7 +15,7 @@ const drawerStyles = { name: { fontSize: 16 }, email: { fontSize: 12 }, sectionT
 const dependencies = {
   ...languageMocks,
   react: { useState: (initial) => [initial, () => {}], useEffect: () => {} },
-  'react/jsx-runtime': { jsx: element, jsxs: element },
+  './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
   'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', Platform: platform },
   'lucide-react-native': { ChevronDown: 'ChevronDown', CircleUserRound: 'CircleUserRound', LogIn: 'LogIn' },
   './api': { ApiError: Error },
@@ -221,7 +221,7 @@ test('field label styling does not change the input style', () => {
   const result = {};
   const styles = { label: { fontSize: 13 }, input: { fontSize: 16 } };
   const modules = {
-    react: {}, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react: {}, './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { View: 'View', Text: 'Text', TextInput: 'TextInput' },
     './ui': { createStyles: () => styles, createColors: () => ({}) },
     './Context': { useDrawerTheme: () => ({}) },

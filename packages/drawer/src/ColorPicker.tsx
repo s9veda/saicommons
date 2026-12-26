@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Text, View, type GestureResponderEvent } from 'react-native';
 import { hexToRgb, rgbToHex } from './color';
 import { useDrawerTheme } from './Context';
+import { bg, fg } from './appearance';
 
 const CHANNELS = ['Red', 'Green', 'Blue'] as const;
 const CHANNEL_COLORS = ['#d32f2f', '#168039', '#2563eb'];
@@ -23,11 +24,11 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (val
 
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontWeight: '600', color: colors.text, marginBottom: 6 }}>Choose a color</Text>
-      <Text style={{ color: colors.muted, marginBottom: 8 }}>Tap a bar to adjust each color channel, or enter a hex value above.</Text>
+      <Text style={{ fontWeight: '600', color: fg(colors.text), marginBottom: 6 }}>Choose a color</Text>
+      <Text style={{ color: fg(colors.muted), marginBottom: 8 }}>Tap a bar to adjust each color channel, or enter a hex value above.</Text>
       {CHANNELS.map((channel, index) => (
         <View key={channel} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <Text style={{ width: 48, color: colors.text }}>{channel}</Text>
+          <Text style={{ width: 48, color: fg(colors.text) }}>{channel}</Text>
           <Pressable
             accessibilityRole="adjustable"
             accessibilityLabel={`${channel} channel`}
@@ -48,11 +49,11 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (val
             onPress={(event) => choose(index, event)}
             style={{ flex: 1, height: 36, justifyContent: 'center' }}
           >
-            <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.border }}>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: bg(colors.border) }}>
               <View style={{ width: `${rgb[index] / 255 * 100}%`, height: 8, borderRadius: 4, backgroundColor: CHANNEL_COLORS[index] }} />
             </View>
           </Pressable>
-          <Text style={{ width: 30, textAlign: 'right', color: colors.text }}>{rgb[index]}</Text>
+          <Text style={{ width: 30, textAlign: 'right', color: fg(colors.text) }}>{rgb[index]}</Text>
         </View>
       ))}
     </View>

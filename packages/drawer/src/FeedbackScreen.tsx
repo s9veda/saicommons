@@ -4,6 +4,7 @@ import { ApiError, api, type FeedbackCategory, type FeedbackItem, type FeedbackS
 import { Badge, Button, Chip, ErrorText, FormModal, ManagementHeader, ManagementSearch, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { createStyles } from './ui';
 import { useDrawerTranslation } from './LanguageContext';
+import { bg, fg, line } from './appearance';
 
 const STATUSES = ['all', 'new', 'in-progress', 'resolved', 'closed'] as const;
 const EDITABLE_STATUSES: FeedbackStatus[] = ['new', 'in-progress', 'resolved', 'closed'];
@@ -137,7 +138,7 @@ export function FeedbackScreen({ feedback, reload }: { feedback: FeedbackItem[];
                     <Text numberOfLines={1} style={managementStyles.rowMeta}>{item.url}</Text>
                   ) : null}
                   {item.admin_notes ? (
-                    <Text numberOfLines={2} style={[managementStyles.rowMeta, { color: colors.primary }]}>
+                    <Text numberOfLines={2} style={[managementStyles.rowMeta, { color: fg(colors.primary) }]}>
                       {t('adminNotesPrefix', { notes: item.admin_notes })}
                     </Text>
                   ) : null}
@@ -184,12 +185,12 @@ function FeedbackEditModal({ item, onClose, onSaved }: { item: FeedbackItem; onC
 
   return (
     <FormModal title={t('editFeedback')} onClose={onClose}>
-      <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 12, marginBottom: 12 }}>
+      <View style={{ backgroundColor: bg(colors.surface), borderWidth: 1, borderColor: line(colors.border), borderRadius: 8, padding: 12, marginBottom: 12 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
           <Badge label={t(CATEGORY_KEYS[item.category])} color={CATEGORY_COLORS[item.category]} variant="outline" />
           <Badge label={t(STATUS_KEYS[item.status])} color={STATUS_COLORS[item.status]} />
         </View>
-        <Text selectable style={{ color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 8 }}>
+        <Text selectable style={{ color: fg(colors.text), fontSize: 14, lineHeight: 20, marginTop: 8 }}>
           {item.feedback}
         </Text>
         <Text style={managementStyles.rowMeta}>{item.email.trim() || t('noEmail')}</Text>
@@ -217,7 +218,7 @@ function FeedbackEditModal({ item, onClose, onSaved }: { item: FeedbackItem; onC
         multiline
         onChangeText={setAdminNotes}
         placeholder={t('adminNotesPlaceholder')}
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={fg(colors.muted)}
         style={[styles.input, styles.formInput, { minHeight: 96, textAlignVertical: 'top', marginBottom: 4 }]}
         value={adminNotes}
       />

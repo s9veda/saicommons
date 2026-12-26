@@ -131,6 +131,9 @@ const hi: { [K in keyof typeof en]: string } = {
   deleteAccountConfirm: 'हमेशा के लिए हटाएँ',
   deletingAccount: 'हटाया जा रहा है...',
   deleteAccountFailed: 'आपका खाता नहीं हटाया जा सका। कृपया फिर से कोशिश करें।',
+  themeSystem: 'थीम: डिवाइस के अनुसार',
+  themeLight: 'थीम: लाइट',
+  themeDark: 'थीम: डार्क',
 };
 
 export default hi;

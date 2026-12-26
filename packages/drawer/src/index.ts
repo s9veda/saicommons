@@ -3,6 +3,12 @@
 // Theme
 export { defaultTheme, createTheme, type DrawerTheme } from './theme';
 
+// Light, dark and system appearance
+export { themed, fg, bg, line, useAppearance, setAppearancePreference, type AppearancePreference, type AppearanceMode } from './appearance';
+export { darkColor, type ColorRole } from './darkColor';
+export { ThemeRoot } from './ThemeRoot';
+export { ThemeToggle } from './ThemeToggle';
+
 // Types
 export type { 
   BaseUser, 

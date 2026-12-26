@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Text, View } from 'react-native';
 import { hexToRgb } from './color';
 import { useDrawerTheme } from './Context';
+import { fg } from './appearance';
 
 export function ColorPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const colors = useDrawerTheme();
@@ -33,7 +34,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (val
 
   return (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontWeight: '600', color: colors.text, marginBottom: 6 }}>Choose a color</Text>
+      <Text style={{ fontWeight: '600', color: fg(colors.text), marginBottom: 6 }}>Choose a color</Text>
       <input
         type="color"
         aria-label="Choose badge text color"

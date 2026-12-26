@@ -97,6 +97,8 @@ The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with gen
 
 The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts on web, iOS, and Android. Hosts configure its API, session, theme, and optional management and content; its default authentication and management use the Sai Commons API. See the [drawer README](../packages/drawer/README.md) for packaging, peer dependencies, and adapting other user models. It is not automatically published or integrated into sibling apps.
 
+Light, dark and system appearance also lives in the drawer: the Admin app and both host apps put its `ThemeToggle` in their headers, and each saves its own choice. See the drawer README.
+
 ### Feedback
 
 | Endpoint | Auth | Notes |

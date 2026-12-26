@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { appearanceMock } from '../test-utils.mjs';
 
 const source = readFileSync(new URL('./ui.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
@@ -16,6 +17,7 @@ for (const platform of ['ios', 'android']) {
       exports,
       require: (name) => {
         if (name === 'react-native') return { StyleSheet: { create: (styles) => styles }, Platform: { OS: platform } };
+        if (name === './appearance') return appearanceMock;
         throw new Error(`Unexpected dependency: ${name}`);
       },
     });

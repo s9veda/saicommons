@@ -3,6 +3,7 @@ import { View, TextInput } from 'react-native';
 import { Search } from 'lucide-react-native';
 import { createStyles } from './ui';
 import { useDrawerTheme } from './Context';
+import { fg } from './appearance';
 
 export interface ManagementSearchProps {
   label: string;
@@ -16,13 +17,13 @@ export function ManagementSearch({ label, value, onChangeText }: ManagementSearc
   
   return (
     <View style={styles.searchWrap}>
-      <Search color={theme.muted} size={18} strokeWidth={1.8} />
+      <Search color={fg(theme.muted)} size={18} strokeWidth={1.8} />
       <TextInput
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         placeholder={label}
-        placeholderTextColor={theme.muted}
+        placeholderTextColor={fg(theme.muted)}
         autoCapitalize="none"
         returnKeyType="search"
         style={styles.searchInput}

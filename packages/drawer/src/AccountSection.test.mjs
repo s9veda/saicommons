@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { appearanceMock } from '../test-utils.mjs';
 
 const element = (type, props) => ({ type, props });
 const walk = (node) => Array.isArray(node) ? node.flatMap(walk)
@@ -16,7 +17,7 @@ async function confirmDeletion({ failure } = {}) {
   let stateIndex = 0;
   const react = { useState: () => (stateIndex++ === 0 ? [true, () => {}] : ['', (value) => errors.push(value)]) };
   const dependencies = {
-    react, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react, './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { Linking: {}, Pressable: 'Pressable', Text: 'Text', View: 'View' },
     './api': { ApiError, api: {
       deleteAccount: async () => {
@@ -59,7 +60,7 @@ function pressDeleteAccount({ os, blockedMessage }) {
   let stateIndex = 0;
   const react = { useState: (initial) => (stateIndex++ === 0 ? [false, (value) => confirming.push(value)] : [initial, () => {}]) };
   const dependencies = {
-    react, 'react/jsx-runtime': { jsx: element, jsxs: element },
+    react, './appearance': appearanceMock, 'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': {
       Alert: { alert: (_title, message) => popups.push(message) }, Platform: { OS: os },
       Linking: {}, Pressable: 'Pressable', Text: 'Text', View: 'View',

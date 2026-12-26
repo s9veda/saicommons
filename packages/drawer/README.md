@@ -333,6 +333,17 @@ function Example() {
 - `DrawerSection`, `DrawerSectionContext`, `SectionOrder` - Custom drawer sections
 - `Center`, `UserInput`, `FeedbackCategory`, `FeedbackStatus`, `FeedbackItem`, `LoginResult`, `LoginRequestResult`, `MergeUsersResult`, `RequestConfig` - API data types
 
+## Light and dark appearance
+
+`ThemeToggle` cycles system, light and dark; place it beside `ProfileButton`, inside `DrawerLanguageProvider`. The choice is saved on the device (web `localStorage`, native `expo-secure-store`) for that app.
+
+- `themed(StyleSheet.create(...))` returns styles that follow the current mode. Write light colors; dark values are derived.
+- `fg()`, `bg()` and `line()` wrap inline text, background and border colors, including gradient stops.
+- `ThemeRoot` redraws its subtree when the mode changes. Keep data providers above it, since state below it resets.
+- `useAppearance()` returns `{ preference, mode }`; `setAppearancePreference()` changes it.
+
+Native hosts need `"userInterfaceStyle": "automatic"` in `app.json` and the `expo-system-ui` package.
+
 ## Dialog and overlay behavior
 
 All dialogs are centered overlays on phones and web, except positioned context
