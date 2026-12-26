@@ -147,7 +147,7 @@ export interface SessionClaims {
   sub: string;
   client: string | null;
   version: number;
-  authentication: 'otp' | 'name' | 'review' | null;
+  authentication: 'otp' | 'name' | 'review';
   verifiedEmail: string | null;
   reviewBinding: string | null;
 }
@@ -178,16 +178,16 @@ async function verifySessionJwt(env: Env, expectedTyp: 'JWT' | 'SSO', token: str
     if (typeof claims.sub !== 'string' || typeof claims.exp !== 'number' || typeof claims.iat !== 'number') return null;
     if (expectedTyp === 'JWT' && typeof claims.client !== 'string') return null;
     if (expectedTyp === 'SSO' && claims.client !== undefined && typeof claims.client !== 'string') return null;
-    if (claims.ver !== undefined && (!Number.isSafeInteger(claims.ver) || Number(claims.ver) < 0)) return null;
-    if (claims.auth !== undefined && claims.auth !== 'otp' && claims.auth !== 'name' && claims.auth !== 'review') return null;
+    if (!Number.isSafeInteger(claims.ver) || Number(claims.ver) < 0) return null;
+    if (claims.auth !== 'otp' && claims.auth !== 'name' && claims.auth !== 'review') return null;
     if (claims.verified_email !== undefined && typeof claims.verified_email !== 'string') return null;
     if (claims.auth === 'review' && (typeof claims.review_binding !== 'string' || !/^[a-f0-9]{64}$/.test(claims.review_binding))) return null;
     return claims.exp > now && claims.iat <= now + 60
       ? {
           sub: claims.sub,
           client: typeof claims.client === 'string' ? claims.client : null,
-          version: Number(claims.ver ?? 0),
-          authentication: claims.auth ?? null,
+          version: Number(claims.ver),
+          authentication: claims.auth,
           verifiedEmail: claims.verified_email ?? null,
           reviewBinding: typeof claims.review_binding === 'string' ? claims.review_binding : null,
         }

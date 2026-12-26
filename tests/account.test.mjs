@@ -54,8 +54,8 @@ function load() {
   const common = loadModule('./common');
   db.prepare("INSERT INTO centers (id, name, badge_text_color) VALUES ('1', 'Center A', '#112233')").run();
   const addUser = (id, email, { admin = 0, createdBy = null } = {}) => db.prepare(
-    `INSERT INTO users (id, email, name, name_key, is_admin, associated_centers, editor_for, created_by)
-     VALUES (?, ?, ?, ?, ?, '[1]', '[]', ?)`,
+    `INSERT INTO users (id, email, name, name_key, is_admin, associated_centers, editor_for, created_by, registered_via)
+     VALUES (?, ?, ?, ?, ?, '[1]', '[]', ?, 'test')`,
   ).run(id, email, id, nameKey(id), admin, createdBy);
   const call = async (method, path, userId, authentication = 'otp', extraEnv = {}) => worker.fetch(new Request(`https://api.test${path}`, {
     method,

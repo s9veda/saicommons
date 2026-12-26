@@ -14,12 +14,6 @@ Managers can restore it from the Users screen ("Deleted" filter).
 Administrator accounts cannot be deleted; another administrator must remove
 their access first.
 
-Before deploying this to an existing database, run:
-
-```sql
-ALTER TABLE users ADD COLUMN deleted_at TEXT;
-```
-
 Permanent deletion (administrators only) first calls `/account-cleanup` on
 `saibhajanstudio-api` and `saimantrajapam-api` through the service bindings in
 `src/api/wrangler.jsonc`. Set the same long random `ACCOUNT_CLEANUP_SECRET` for
@@ -35,7 +29,7 @@ sibling APIs running under `wrangler dev`, or remove the `services` block.
 - `src/ios/`, `src/android/`: generated native projects (Continuous Native Generation; gitignored).
 - `packages/drawer/`: shared profile, sign-in, feedback, and management components.
 - `scripts/`: launch, build, and deployment scripts.
-- `tests/`: API, database preflight, feedback, merge, and smoke tests.
+- `tests/`: API, feedback, merge, and smoke tests.
 
 ## Local setup
 
@@ -77,11 +71,6 @@ turso db shell YOUR_DATABASE < database/schema.sql
 ./scripts/launch-api.sh  # normally http://localhost:8787
 ```
 
-For an existing database, do not apply the fresh schema directly; use the
-preflight and upgrade procedure in the [design](docs/DESIGN.md#upgrade-and-preflight).
-The preflight script reads `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` from the
-process environment; it does not read `env/.dev.vars`.
-
 ```sh
 ./scripts/launch-web.sh
 ```
@@ -111,10 +100,6 @@ The local API launch script loads `env/.dev.vars` (copied from
 `${VAR}` references in this file. For deployment, `scripts/deploy-api.sh` reads the
 `env/.prod.vars` and uploads its entries as Worker secrets. Never
 commit actual secrets.
-
-If upgrading an existing checkout, move the root `.dev.vars*` and `.prod.vars*`
-files into `env/`, preserving their names and checking for existing files before
-moving them. Scripts do not fall back to the old root locations.
 
 | Worker variable | Purpose |
 | --- | --- |
@@ -259,7 +244,6 @@ invoked by absolute path from another working directory.
 | `scripts/deploy-web.sh` | Build and deploy to Cloudflare Worker `saicommons-web` |
 | `scripts/deploy-ios.sh`, `scripts/deploy-android.sh` | Submit a build with EAS |
 | `scripts/deploy-api.sh` | Deploy the API Worker with secrets from `env/.prod.vars` |
-| `scripts/database-preflight.mjs` | Read-only integrity checks; with `--apply`, atomically install the user-integrity migration |
 
 Arguments are forwarded to the underlying command; for example,
 `./scripts/launch-web.sh --port 8082`. For web deployment, arguments go to
@@ -281,12 +265,10 @@ for the same platform with different settings, and retry after an upload
 failure. Direct EAS builds require the appropriate secret to have already
 been uploaded. Native submit scripts submit an existing build and do not
 upload settings or rebuild it. The native app identifiers are
-`org.s9veda.saicommons`; changing an existing identifier creates a different
-app identity and does not migrate existing installations or store listings.
-The linked EAS project must have the same slug as `src/app.json`; Expo does not
-allow changing an existing project's slug. A new slug requires a new EAS
-project, with its own project ID, environment secrets, and credentials.
-Configure signing credentials for the new identifiers before distribution.
+`org.s9veda.saicommons`; changing an identifier creates a different
+app identity.
+The linked EAS project must have the same slug as `src/app.json`.
+Configure signing credentials for the app identifiers before distribution.
 The checked-in Android project has no release signing key configured. EAS
 build/submit commands may download the latest EAS CLI through `npx`.
 
@@ -314,7 +296,7 @@ The admin icon source is `src/web/assets/admin-icon-source.png`. Expo CNG genera
 
 If Java is not on your path on macOS, Android Studio's bundled JDK can be used with `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` before running the Android command.
 
-The profile button opens the sign-in form or, when signed in, account and center access details. Administrators can manage centers, users, and feedback from the drawer; editors can manage users within their editor centers. The web app stores its token in browser local storage (legacy sessionStorage tokens migrate on load); native apps use Expo SecureStore (Keychain/Keystore). Sign out deletes the local token; managers can also revoke a user's sessions when editing the user.
+The profile button opens the sign-in form or, when signed in, account and center access details. Administrators can manage centers, users, and feedback from the drawer; editors can manage users within their editor centers. The web app stores its token in browser local storage; native apps use Expo SecureStore (Keychain/Keystore). Sign out deletes the local token; managers can also revoke a user's sessions when editing the user.
 
 For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in `env/.prod.vars` or with `wrangler secret put`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `env/.env.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
 

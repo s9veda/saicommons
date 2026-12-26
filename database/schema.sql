@@ -1,5 +1,4 @@
 -- Initialize a new database: turso db shell <db-name> < database/schema.sql
--- Upgrade existing databases using scripts/database-preflight.mjs instead.
 -- Center memberships and editor permissions are stored as JSON arrays on users.
 
 CREATE TABLE IF NOT EXISTS centers (
@@ -16,12 +15,12 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT,
   name TEXT NOT NULL,
-  name_key TEXT,
+  name_key TEXT NOT NULL,
   gender TEXT CHECK (gender IS NULL OR gender IN ('Male', 'Female', 'Boy', 'Girl', 'Other')),
   is_admin INTEGER NOT NULL DEFAULT 0 CHECK (is_admin IN (0, 1)),
-  registered_via TEXT NOT NULL DEFAULT 'legacy',
-  associated_centers TEXT DEFAULT '[]' CHECK (associated_centers IS NULL OR json_valid(associated_centers)),
-  editor_for TEXT DEFAULT '[]' CHECK (editor_for IS NULL OR json_valid(editor_for)),
+  registered_via TEXT NOT NULL,
+  associated_centers TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(associated_centers)),
+  editor_for TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(editor_for)),
   created_by TEXT,
   updated_by TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -61,7 +60,7 @@ CREATE INDEX IF NOT EXISTS otp_request_log_ip ON otp_request_log(ip_hash, create
 
 CREATE INDEX IF NOT EXISTS users_unapproved ON users(approval_status) WHERE approval_status != 'approved';
 
--- BEGIN USER INTEGRITY
+-- User integrity
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users(email) WHERE email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS users_name_key ON users(name_key);
 CREATE UNIQUE INDEX IF NOT EXISTS users_normalized_email ON users(lower(trim(email))) WHERE email IS NOT NULL;
@@ -113,7 +112,6 @@ END;
 CREATE TRIGGER IF NOT EXISTS centers_in_use BEFORE DELETE ON centers
 WHEN EXISTS (SELECT 1 FROM users u, json_each(COALESCE(u.associated_centers, '[]')) c WHERE c.value = CAST(OLD.id AS INTEGER))
 BEGIN SELECT RAISE(ABORT, 'SAI_CENTER_IN_USE'); END;
--- END USER INTEGRITY
 
 -- ============================================================================
 -- FEEDBACK TABLE

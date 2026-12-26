@@ -27,7 +27,7 @@ function createClients(apiKey = 'test-client-key', responseOverride) {
   const calls = [];
   const globals = {
     process: { env: { EXPO_PUBLIC_API_URL: 'https://api.example.test/', EXPO_PUBLIC_API_KEY: apiKey } },
-    sessionStorage: {
+    localStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
       removeItem: (key) => storage.delete(key),

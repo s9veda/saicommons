@@ -417,16 +417,16 @@ async function session({ request, env, client }: Ctx): Promise<Response> {
   const user = await resolveUserFromClaims(env, client, claims);
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
-  const authentication = claims.authentication ?? null;
+  const { authentication } = claims;
   if ((profile.is_admin || profile.editor_for.length > 0) && authentication !== 'otp' && authentication !== 'review') {
     throw new HttpError(401, 'Sign in with email to use privileged access');
   }
   const verifiedEmail = authentication === 'otp' && claims.verifiedEmail === profile.email ? profile.email : null;
-  if (!bearer && authentication) {
+  if (!bearer) {
     const token = await issueToken(env, user.id, client, Number(user.session_version), authentication, claims.verifiedEmail ?? undefined, claims.reviewBinding ?? undefined);
     return json(200, { user: profile, token, authentication, verified_email: verifiedEmail });
   }
-  const ssoToken = wantsNativeSsoToken(request) && authentication
+  const ssoToken = wantsNativeSsoToken(request)
     ? await issueSsoToken(env, user.id, Number(user.session_version), authentication, claims.verifiedEmail ?? undefined, claims.reviewBinding ?? undefined)
     : undefined;
   return json(200, { user: profile, authentication, verified_email: verifiedEmail, ...(ssoToken ? { sso_token: ssoToken } : {}) });

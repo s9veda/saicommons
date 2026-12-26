@@ -11,7 +11,7 @@ export interface UserRow {
 export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
 export interface Profile { name: string; gender: string | null; associated_centers: number[] }
 
-// Same values as saisongs; matched case-insensitively and stored canonically.
+// Matched case-insensitively and stored canonically.
 const GENDERS = ['Male', 'Female', 'Boy', 'Girl', 'Other'];
 
 export const USER_SELECT = `SELECT u.id, u.email, u.name, u.gender, u.is_admin,
@@ -25,7 +25,7 @@ function parseIds(value: string | null): number[] {
   }
   return parsed;
 }
-/** admin > editor (has editor_for centers) > viewer, matching the saisongs role rules. */
+/** admin > editor (has editor_for centers) > viewer. */
 export function publicUser(row: UserRow) {
   const editorFor = parseIds(row.editor_for);
   const isAdmin = Number(row.is_admin) === 1;

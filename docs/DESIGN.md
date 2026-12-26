@@ -35,11 +35,9 @@ Name-only registration does not use the OTP request throttle. Do not treat
 name-only users as verified identities. Name-only accounts have no email OTP
 login path; their tokens cannot authorize management. Management requires an
 OTP-authenticated session, except for the separately configured review account
-restricted to one demo center. Unrevoked legacy tokens remain valid for viewer
-sessions, but privileged users must sign in again.
+restricted to one demo center.
 `verified_email` is populated only when the token was issued after an OTP for
-the user's current email. Tokens issued before this field existed, name-only
-tokens, review tokens, and tokens whose user's email was changed return `null`; consumers
+the user's current email. Name-only tokens, review tokens, and tokens whose user's email was changed return `null`; consumers
 linking accounts by email must require this field.
 
 Review login requires a configured email, password, client allowlist, and demo
@@ -52,7 +50,7 @@ hour. Review accounts cannot modify or delete themselves. See the
 
 ### Centers
 
-Modeled on saisongs' `centers` (name unique case-insensitively, `badge_text_color` hex, audit columns).
+Each center has a name (unique case-insensitively, `badge_text_color` hex, audit columns).
 
 | Endpoint | Auth | Notes |
 |---|---|---|
@@ -110,57 +108,15 @@ The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts o
 
 ## Data (Turso)
 
-See [database/schema.sql](../database/schema.sql): `centers`, `users` (center memberships and editor permissions in JSON arrays `associated_centers` and `editor_for`), `otp_codes` (one active code per email, pending registration profile, attempts), `otp_request_log` (throttling), and `feedback` (submitted feedback, status, and admin notes). The code checks center and user references itself. Center IDs are numeric in API responses and arrays, and stored as decimal text in `centers.id`. The schema initializes new databases; it does not upgrade existing tables.
+See [database/schema.sql](../database/schema.sql): `centers`, `users` (center memberships and editor permissions in JSON arrays `associated_centers` and `editor_for`), `otp_codes` (one active code per email, pending registration profile, attempts), `otp_request_log` (throttling), and `feedback` (submitted feedback, status, and admin notes). The code checks center and user references itself. Center IDs are numeric in API responses and arrays, and stored as decimal text in `centers.id`. Apply the schema with `turso db shell YOUR_DATABASE < database/schema.sql`.
 
-### Upgrade and preflight
+### Integrity rules
 
-Databases already upgraded (with `name_key`) need one more column before this API version is deployed:
-
-```sql
-ALTER TABLE users ADD COLUMN deleted_at TEXT;
-```
-
-Databases that predate the approval workflow need these columns before
-deploying the Worker. Back up the database and stop writes before upgrading.
-Existing users stay approved. For databases that already have `name_key`, add
-only the columns that are missing:
-
-```sql
-ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('approved', 'pending', 'rejected'));
-ALTER TABLE users ADD COLUMN approved_by TEXT;
-ALTER TABLE users ADD COLUMN approved_at TEXT;
-```
-
-For older databases without `name_key`, instead set `TURSO_DATABASE_URL` and
-`TURSO_AUTH_TOKEN` in the shell and run:
-
-```sh
-node scripts/database-preflight.mjs --live
-node scripts/database-preflight.mjs --live --apply
-```
-
-The first command only reads data and reports user IDs and conflicts. Correct
-each reported record explicitly; it never merges, normalizes, deletes or
-demotes data. The second command rechecks and applies the integrity schema in a
-conditional transaction. It aborts if user or center data changed since its
-snapshot. The upgrade adds a missing session version without resetting existing
-versions and the approval columns if missing, and refuses to modify a database
-that already has `name_key`.
-For an offline snapshot, run the `SNAPSHOT_QUERY` exported by
-`scripts/database-preflight.mjs` against the database, save the resulting JSON
-value privately, and pass its filename instead of `--live`. The `--apply`
-option still needs database credentials. Delete any local snapshot after use.
-
-The migration adds a case-folded `name_key`, checks role, pair, center and
-collision invariants in triggers, and adds a normalized-email index alongside
-the existing partial unique email index. All trusted writers must use the
-shared `nameKey` function when inserting or renaming users and normalize emails
-as the Worker does; database clients bypassing the Worker must honor this
-contract. The migration and Unicode case-folding data are versioned together.
-Deploy the Worker after migration and before resuming writes. Test this
-sequence against a database copy first. A rollback requires restoring the
-backup and the matching previous Worker; do not drop the integrity schema
-while the new Worker is running.
+Each user has a case-folded `name_key`. Database triggers enforce role, pair,
+center and name-collision rules, and unique indexes cover email addresses,
+including their normalized form. Every trusted writer must set `name_key` with
+the shared `nameKey` function and normalize emails as the Worker does; database
+clients bypassing the Worker must honor this contract.
 
 The token is a 30-day HS256 JWT-shaped bearer signed with `SESSION_SECRET`,
 including the user, client, session version, and authentication method.

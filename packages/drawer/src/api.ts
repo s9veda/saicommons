@@ -322,29 +322,9 @@ export function subscribeSsoSync(onSync: () => void): () => void {
   return () => subscription.remove();
 }
 
-/** Read the web auth token from localStorage, migrating a legacy sessionStorage token. */
+/** Read the web auth token from localStorage. */
 function readWebToken(): string | null {
-  if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem('token');
-    if (stored) return stored;
-  }
-  if (typeof sessionStorage !== 'undefined') {
-    const legacy = sessionStorage.getItem('token');
-    if (legacy) {
-      try {
-        localStorage.setItem('token', legacy);
-      } catch {
-        // Keep the legacy token if persistent storage is blocked.
-      }
-      try {
-        sessionStorage.removeItem('token');
-      } catch {
-        // Ignore restricted sessionStorage environments.
-      }
-      return legacy;
-    }
-  }
-  return null;
+  return typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
 }
 
 /** Save or clear the web auth token in localStorage. */
@@ -556,7 +536,7 @@ export async function logout(): Promise<void> {
   await setToken(null);
 }
 
-/** API object for backward compatibility */
+/** API calls used by the drawer screens and host apps. */
 export const api = {
   login,
   register,

@@ -184,15 +184,10 @@ assert.equal(dup.status, 409, 'names are unique case-insensitively');
 const c2 = (await (await admin('/v1/centers', { body: { name: 'San Jose' } })).json()).center;
 assert.equal(c2.badge_text_color, '#000000');
 db.prepare("INSERT INTO users (id, email, name, name_key, registered_via, associated_centers, editor_for, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-  .run('legacy', 'legacy@example.org', 'Legacy', nameKey('Legacy'), 'import', JSON.stringify([c1.id]), JSON.stringify([c1.id]), 'n', 'n');
-const legacy = await signIn('legacy@example.org');
-assert.deepEqual(legacy.user.associated_centers, [c1.id]);
-assert.deepEqual(legacy.user.editor_for, [c1.id]);
-db.prepare('UPDATE users SET is_admin = 1, associated_centers = NULL, editor_for = NULL WHERE id = ?').run('legacy');
-const nullableLegacy = (await (await call('/v1/session', { method: 'GET', bearer: legacy.token })).json()).user;
-assert.deepEqual(nullableLegacy.associated_centers, []);
-assert.deepEqual(nullableLegacy.editor_for, []);
-db.prepare('UPDATE users SET is_admin = 0, associated_centers = ?, editor_for = ? WHERE id = ?').run(JSON.stringify([c1.id]), '[]', 'legacy');
+  .run('imported', 'imported@example.org', 'Imported', nameKey('Imported'), 'import', JSON.stringify([c1.id]), JSON.stringify([c1.id]), 'n', 'n');
+const imported = await signIn('imported@example.org');
+assert.deepEqual(imported.user.associated_centers, [c1.id]);
+assert.deepEqual(imported.user.editor_for, [c1.id]);
 assert.equal((await admin('/v1/centers', { body: { name: 'Bad editor', editor_ids: ['nope'] } })).status, 400);
 assert.equal(db.prepare("SELECT COUNT(*) n FROM centers WHERE name = 'Bad editor'").get().n, 0);
 
@@ -420,10 +415,10 @@ assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', o
 // Codes issued before per-issuance identifiers remain usable.
 expire();
 assert.equal((await call('/v1/login', { body: { email: 'sai@example.org' } })).status, 200);
-const legacyCode = lastCode();
+const olderCode = lastCode();
 const { code_hash: issuedHash } = db.prepare("SELECT code_hash FROM otp_codes WHERE email = 'sai@example.org'").get();
 db.prepare("UPDATE otp_codes SET code_hash = ? WHERE email = 'sai@example.org'").run(issuedHash.split(':').at(-1));
-assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: legacyCode } })).status, 200);
+assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: olderCode } })).status, 200);
 
 // Throttling: one per minute per email, five per hour; per-IP cap
 expire();
@@ -685,16 +680,12 @@ assert.equal((await admin(`/v1/admin/users/${delayed.user.id}`, { method: 'PUT',
 assert.equal((await call('/v1/admin/users', { method: 'GET', bearer: delayed.token })).status, 401);
 assert.equal((await call('/v1/session', { method: 'GET', bearer: delayed.token })).status, 401);
 const iat = Math.floor(Date.now() / 1000);
-const legacyParts = [
+const bareParts = [
   Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'),
   Buffer.from(JSON.stringify({ sub: noEmailUser.id, client: 'web', iat, exp: iat + 3600 })).toString('base64url'),
 ];
-const legacyToken = `${legacyParts.join('.')}.${createHmac('sha256', env.SESSION_SECRET).update(legacyParts.join('.')).digest('base64url')}`;
-assert.equal((await call('/v1/session', { method: 'GET', bearer: legacyToken })).status, 200);
-assert.equal((await admin(`/v1/admin/users/${noEmailUser.id}`, { method: 'PUT', body: {
-  name: 'No Email', associated_centers: [c1.id], revoke_sessions: true,
-} })).status, 200);
-assert.equal((await call('/v1/session', { method: 'GET', bearer: legacyToken })).status, 401);
+const bareToken = `${bareParts.join('.')}.${createHmac('sha256', env.SESSION_SECRET).update(bareParts.join('.')).digest('base64url')}`;
+assert.equal((await call('/v1/session', { method: 'GET', bearer: bareToken })).status, 401, 'a token needs a session version and sign-in method');
 const emailSessionUser = (await (await admin('/v1/admin/users', { body: {
   name: 'Email Session', email: 'email-session@example.org', associated_centers: [c1.id],
 } })).json()).user;

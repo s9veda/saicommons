@@ -315,7 +315,7 @@ function Example() {
 
 ### API
 - `configureApi(config)` - Configure API client (`baseUrl`, `apiKey`)
-- `loadToken()`, `setToken(token)`, `getToken()` - Auth token storage (`localStorage` on web with legacy `sessionStorage` migration; SecureStore on native)
+- `loadToken()`, `setToken(token)`, `getToken()` - Auth token storage (`localStorage` on web; SecureStore on native)
 - `login(email)` - Request an email code; returns a generic `LoginRequestResult`
 - `register(email, name, associatedCenters)` - Request a registration code for one center
 - `verifyOtp(email, code)` - Verify OTP; returns a `LoginResult` with user and token

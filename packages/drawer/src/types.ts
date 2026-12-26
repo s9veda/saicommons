@@ -8,8 +8,7 @@ export interface BaseUser {
   is_admin: boolean;
   editor_for: number[];
   role: 'admin' | 'editor' | 'viewer';
-  /** Missing on older API versions, which treat every user as approved. */
-  approval_status?: 'approved' | 'pending' | 'rejected';
+  approval_status: 'approved' | 'pending' | 'rejected';
   /** Set on deleted accounts, which only management views receive. */
   deleted_at?: string | null;
 }

@@ -84,8 +84,8 @@ function createHarness() {
 
   const insertUser = ({ id, email = null, name, gender = 'Male', isAdmin = 0, centers, editorFor = [] }) => {
     db.prepare(
-      `INSERT INTO users (id, email, name, name_key, gender, is_admin, associated_centers, editor_for, session_version, approval_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved')`,
+      `INSERT INTO users (id, email, name, name_key, gender, is_admin, associated_centers, editor_for, session_version, approval_status, registered_via)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'approved', 'test')`,
     ).run(id, email, name, nameKey(name), gender, isAdmin, JSON.stringify(centers), JSON.stringify(editorFor));
   };
 

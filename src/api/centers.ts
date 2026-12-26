@@ -100,7 +100,7 @@ export async function updateCenter(ctx: Ctx): Promise<Response> {
     args: [input.name, input.color, ctx.actor, new Date().toISOString(), id],
   }];
   if (input.editorIds) {
-    // Removed editors stay associated with the center as viewers, as in saisongs.
+    // Removed editors stay associated with the center as viewers.
     statements.push({
       sql: `UPDATE users SET editor_for = (SELECT json_group_array(value) FROM json_each(COALESCE(users.editor_for, '[]')) WHERE value != ?)
         WHERE deleted_at IS NULL AND EXISTS (SELECT 1 FROM json_each(COALESCE(users.editor_for, '[]')) WHERE value = ?)`,
