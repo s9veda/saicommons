@@ -5,10 +5,11 @@ import {
   type Ctx, type Env, type SessionClaims,
 } from './common';
 import { USER_SELECT, assertCentersExist, directoryUser, parseProfile, publicUser, type Profile, type UserRow } from './users';
-import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminMergeUsers, adminSetApproval, adminUpdate } from './admin';
+import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, adminMergeUsers, adminRestore, adminSetApproval, adminUpdate } from './admin';
 import { createCenter, deleteCenter, getCenter, listCenters, updateCenter } from './centers';
 import { deleteFeedback, listFeedback, submitFeedback, updateFeedback } from './feedback';
 import { nameKey } from './name-key.mjs';
+import { deleteAccount, type Caller } from './account';
 
 const GENERIC_OTP = { ok: true, message: 'If the request is valid, a code has been sent to the email address.' };
 
@@ -291,7 +292,7 @@ async function reviewLogin({ request, env, client }: Ctx): Promise<Response> {
   if (normalizeEmail(payload.email) !== config.email || !validPassword) throw new HttpError(401, 'Invalid review credentials');
   const { rows } = await query(env, `${USER_SELECT} WHERE u.email = ?`, [config.email]);
   const user = rows[0] as unknown as UserRow | undefined;
-  if (!user || user.approval_status !== 'approved' || !isReviewUser(user, config)) throw new HttpError(401, 'Invalid review credentials');
+  if (!user || user.approval_status !== 'approved' || user.deleted_at || !isReviewUser(user, config)) throw new HttpError(401, 'Invalid review credentials');
   await query(env, 'UPDATE users SET last_login_at = ? WHERE id = ?', [new Date().toISOString(), user.id]);
   return sessionAuthResponse(request, env, client, 200, user, Number(user.session_version), 'review', undefined, await reviewBinding(env, config));
 }
@@ -341,10 +342,13 @@ async function verifyOtp({ request, env, client }: Ctx): Promise<Response> {
       throw new HttpError(409, 'The selected center no longer exists; please register again');
     }
   }
-  const updated = await query(env, "UPDATE users SET last_login_at = ? WHERE email = ? AND approval_status = 'approved' RETURNING id", [now, email]);
+  const updated = await query(env, "UPDATE users SET last_login_at = ? WHERE email = ? AND approval_status = 'approved' AND deleted_at IS NULL RETURNING id", [now, email]);
   if (updated.rows.length === 0) {
     // The code proved ownership of this email, so it is safe to explain why no session was issued.
-    const { rows: found } = await query(env, 'SELECT approval_status FROM users WHERE email = ?', [email]);
+    const { rows: found } = await query(env, 'SELECT approval_status, deleted_at FROM users WHERE email = ?', [email]);
+    if (found[0]?.deleted_at) {
+      return json(403, { error: 'This account was deleted. Contact an administrator to restore it.', code: 'account_deleted' });
+    }
     if (found[0]?.approval_status === 'pending') {
       return json(403, { error: 'Your registration is awaiting admin approval. You will be able to sign in once it is approved.', code: 'registration_pending' });
     }
@@ -380,7 +384,7 @@ async function sessionAuthResponse(
 async function resolveUserFromClaims(env: Env, client: string, claims: SessionClaims): Promise<UserRow | null> {
   const { rows } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [claims.sub]);
   const user = rows[0] as unknown as UserRow | undefined;
-  if (!user || Number(user.session_version) !== claims.version || user.approval_status !== 'approved') return null;
+  if (!user || Number(user.session_version) !== claims.version || user.deleted_at || user.approval_status !== 'approved') return null;
   if (claims.authentication === 'review') {
     const config = reviewConfig(env, client);
     if (!config || !claims.reviewBinding || !isReviewUser(user, config) ||
@@ -393,6 +397,16 @@ async function currentUser(request: Request, env: Env, client: string): Promise<
   const claims = await bearerClaims(request, env);
   if (!claims || claims.client !== client) return null;
   return resolveUserFromClaims(env, client, claims);
+}
+
+/** Self-service routes accept only the caller's own bearer token, never an SSO cookie. */
+function asCaller(handler: (ctx: Ctx, caller: Caller) => Promise<Response>) {
+  return async (ctx: Ctx): Promise<Response> => {
+    const claims = await bearerClaims(ctx.request, ctx.env);
+    const user = claims && claims.client === ctx.client ? await resolveUserFromClaims(ctx.env, ctx.client, claims) : null;
+    if (!claims || !user) throw new HttpError(401, 'Unauthorized');
+    return handler(ctx, { user, claims });
+  };
 }
 
 async function session({ request, env, client }: Ctx): Promise<Response> {
@@ -427,12 +441,12 @@ async function directoryUsers({ request, env, client }: Ctx): Promise<Response> 
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
   if (profile.is_admin) {
-    const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' ORDER BY u.name`);
+    const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL ORDER BY u.name`);
     return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
   }
   if (profile.associated_centers.length === 0) return json(200, { users: [] });
   const placeholders = profile.associated_centers.map(() => '?').join(',');
-  const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND EXISTS (
+  const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL AND EXISTS (
     SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) member WHERE member.value IN (${placeholders})
   ) ORDER BY u.name`, profile.associated_centers);
   return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
@@ -454,6 +468,7 @@ const ROUTES: Route[] = [
   { method: 'POST', pattern: /^\/v1\/verify-otp$/, auth: 'client', handler: verifyOtp },
   { method: 'GET', pattern: /^\/v1\/session$/, auth: 'client', handler: session },
   { method: 'POST', pattern: /^\/v1\/logout$/, auth: 'client', handler: logout },
+  { method: 'DELETE', pattern: /^\/v1\/account$/, auth: 'client', handler: asCaller(deleteAccount) },
   { method: 'GET', pattern: /^\/v1\/centers$/, auth: 'client', handler: listCenters },
   { method: 'GET', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'client', handler: getCenter },
   { method: 'GET', pattern: /^\/v1\/directory\/users$/, auth: 'client', handler: directoryUsers },
@@ -465,6 +480,7 @@ const ROUTES: Route[] = [
   { method: 'PUT', pattern: /^\/v1\/admin\/users\/([^/]+)$/, auth: 'user-management', handler: adminUpdate },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/([^/]+)\/approval$/, auth: 'user-management', handler: adminSetApproval },
   { method: 'DELETE', pattern: /^\/v1\/admin\/users\/([^/]+)$/, auth: 'user-management', handler: adminDeleteById },
+  { method: 'POST', pattern: /^\/v1\/admin\/users\/([^/]+)\/restore$/, auth: 'user-management', handler: adminRestore },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/import$/, auth: 'admin', handler: adminImport },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/merge$/, auth: 'user-management', handler: adminMergeUsers },
   { method: 'POST', pattern: /^\/v1\/admin\/users\/delete$/, auth: 'admin', handler: adminDelete },

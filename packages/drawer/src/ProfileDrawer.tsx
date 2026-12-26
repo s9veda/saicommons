@@ -16,6 +16,7 @@ import { renderDefaultHeader, renderUserIdentity, renderDefaultAccessSection, re
 import { DrawerLanguageProvider } from './LanguageContext';
 import { LanguageSelector } from './LanguageSelector';
 import { createTranslator } from './translations';
+import { DEFAULT_PRIVACY_URL, DeleteAccount, PrivacyLink } from './AccountSection';
 
 export function ProfileDrawer({ 
   visible, 
@@ -28,6 +29,8 @@ export function ProfileDrawer({
   enableManagement = false,
   onManagementChanged,
   onMergeUsers,
+  enableAccountDeletion = true,
+  privacyUrl = DEFAULT_PRIVACY_URL,
   headerContent,
   signedInContent,
   signedOutDescription,
@@ -253,6 +256,10 @@ export function ProfileDrawer({
                             {renderErrorText(styles, colors, error)}
                           </>
                         )}
+                        {enableAccountDeletion && (
+                          <DeleteAccount key={user.id} colors={colors} t={t} busy={busy} setBusy={setBusy} onDeleted={signOut}
+                            blockedMessage={user.is_admin ? t('adminCannotDelete') : undefined} />
+                        )}
                       </>
                     ) : signedOutContent ? (
                       signedOutContent
@@ -263,6 +270,7 @@ export function ProfileDrawer({
                         {signedOutFooter}
                       </>
                     )}
+                    <PrivacyLink url={privacyUrl} colors={colors} t={t} />
                   </ScrollView>
                 </KeyboardAvoidingView>
               </SafeAreaView>

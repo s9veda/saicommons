@@ -567,14 +567,24 @@ export const api = {
   saveCenter: (id: number | null, input: { name: string; badge_text_color: string; editor_ids: string[] }) =>
     request<{ center: Center }>(id === null ? '/v1/centers' : `/v1/centers/${id}`, id === null ? 'POST' : 'PUT', input),
   deleteCenter: (id: number) => request(`/v1/centers/${id}`, 'DELETE'),
-  users: () => request<{ users: User[] }>('/v1/admin/users').then((result) => result.users),
+  users: () => request<{ users: User[] }>('/v1/admin/users?include_deleted=true').then((result) => result.users),
   saveUser: (id: string | null, input: UserInput) =>
     request<{ user: User }>(
       id === null ? '/v1/admin/users' : `/v1/admin/users/${id}`,
       id === null ? 'POST' : 'PUT',
       id === null ? input : { ...input, email: input.email ?? null, revoke_sessions: input.revoke_sessions ?? false },
     ),
+  /** Marks the user deleted; their data is kept and they can be restored. */
   deleteUser: (id: string) => request(`/v1/admin/users/${id}`, 'DELETE'),
+  restoreUser: (id: string) => request<{ user: User }>(`/v1/admin/users/${id}/restore`, 'POST'),
+  /** Erases an already deleted user and their data in all Sai apps. Administrators only. */
+  purgeUser: (id: string) => request(`/v1/admin/users/${id}?permanent=true`, 'DELETE'),
+  /** Deletes the signed-in account (its data is kept for restoring), then clears the local and shared sessions. */
+  deleteAccount: async () => {
+    await request<{ ok: boolean }>('/v1/account', 'DELETE');
+    if (isNativeSsoPlatform()) await clearNativeSsoSession();
+    await setToken(null);
+  },
   mergeUsers: (targetUserId: string, sourceUserIds: string[]) =>
     request<MergeUsersResult>('/v1/admin/users/merge', 'POST', {
       target_user_id: targetUserId,

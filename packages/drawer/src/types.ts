@@ -10,6 +10,8 @@ export interface BaseUser {
   role: 'admin' | 'editor' | 'viewer';
   /** Missing on older API versions, which treat every user as approved. */
   approval_status?: 'approved' | 'pending' | 'rejected';
+  /** Set on deleted accounts, which only management views receive. */
+  deleted_at?: string | null;
 }
 
 /** Extended user type - consumers can extend this */
@@ -143,6 +145,10 @@ export interface ProfileDrawerProps {
   onManagementChanged?: () => void | Promise<void>;
   /** Optional custom merge handler so host apps can also migrate app-specific records referencing user IDs. */
   onMergeUsers?: (targetUserId: string, sourceUserIds: string[]) => Promise<void>;
+  /** Offer "Delete account" to signed-in users. Defaults to true. */
+  enableAccountDeletion?: boolean;
+  /** Privacy policy opened from the drawer. Defaults to the Sai Commons policy. */
+  privacyUrl?: string;
   /** Custom content to render in the drawer header */
   headerContent?: React.ReactNode;
   /** Custom content to render below user info when signed in */

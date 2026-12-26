@@ -2,5 +2,10 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "saicommons-api",
   "main": "index.ts",
-  "compatibility_date": "2026-11-07"
+  "compatibility_date": "2026-11-07",
+  // Account deletion removes the user's data from these apps before deleting the account.
+  "services": [
+    { "binding": "BHAJAN_STUDIO_API", "service": "saibhajanstudio-api" },
+    { "binding": "MANTRA_JAPAM_API", "service": "saimantrajapam-api" }
+  ]
 }

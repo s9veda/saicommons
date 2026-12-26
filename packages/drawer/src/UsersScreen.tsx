@@ -31,11 +31,14 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
   const [role, setRole] = useState<(typeof ROLES)[number]>('all');
   const [centerFilter, setCenterFilter] = useState<number | null>(null);
   const [pendingOnly, setPendingOnly] = useState(false);
+  const [deletedOnly, setDeletedOnly] = useState(false);
   const [error, setError] = useState('');
   const [mergeMode, setMergeMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [showMergeModal, setShowMergeModal] = useState(false);
-  const pendingCount = users.filter((user) => user.approval_status === 'pending').length;
+  const deletedCount = users.filter((user) => user.deleted_at).length;
+  const activeCount = users.length - deletedCount;
+  const pendingCount = users.filter((user) => !user.deleted_at && user.approval_status === 'pending').length;
   const isAdmin = me.is_admin;
   const manageableCenters = useMemo(
     () => isAdmin ? centers : centers.filter((center) => me.editor_for.includes(center.id)),
@@ -99,11 +102,12 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
   const shown = useMemo(() => users
     .filter((u) =>
       `${u.name} ${u.email ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())
+      && Boolean(u.deleted_at) === deletedOnly
       && (!pendingOnly || u.approval_status === 'pending')
       && (role === 'all' || u.role === role)
       && (centerFilter === null || u.associated_centers.includes(centerFilter)))
     .sort((first, second) => compareNames(first.name, second.name)),
-  [users, search, pendingOnly, role, centerFilter]);
+  [users, search, pendingOnly, deletedOnly, role, centerFilter]);
   const { listRef, windowedItems, availableLetters, scrollToLetter, loadEarlier, loadLater, showIndex } = useAlphabetJump(
     shown,
     getUserName,
@@ -121,6 +125,24 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
     } catch (e) { setError(e instanceof ApiError ? e.message : t(status === 'approved' ? 'approveFailed' : 'rejectFailed')); }
   }
 
+  async function restore(user: User) {
+    if (!(await confirmAction(t('restoreUserConfirm', { name: user.name, email: user.email || t('noEmailAddress') }), t))) return;
+    setError('');
+    try {
+      await api.restoreUser(user.id);
+      await reload();
+    } catch (e) { setError(e instanceof ApiError ? e.message : t('restoreFailed')); }
+  }
+
+  async function purge(user: User) {
+    if (!(await confirmAction(t('purgeUserConfirm', { name: user.name, email: user.email || t('noEmailAddress') }), t))) return;
+    setError('');
+    try {
+      await api.purgeUser(user.id);
+      await reload();
+    } catch (e) { setError(e instanceof ApiError ? e.message : t('deleteFailed')); }
+  }
+
   async function remove(user: User) {
     if (!(await confirmAction(t('deleteUserConfirm', { name: user.name, email: user.email || t('noEmailAddress') }), t))) return;
     setError('');
@@ -133,7 +155,7 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
   return (
     <View style={{ flex: 1 }}>
       {Platform.OS !== 'web' ? (
-        <ManagementHeader title={t('users')} description={t('usersDescription', { count: shown.length === users.length ? users.length : `${shown.length}/${users.length}` })}
+        <ManagementHeader title={t('users')} description={t('usersDescription', { count: shown.length === activeCount ? activeCount : `${shown.length}/${activeCount}` })}
           addLabel={t('addUser')} onAdd={() => setEditing('new')} extraActions={mergeButton} />
       ) : (
         <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
@@ -157,7 +179,9 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
           <View style={managementStyles.content}>
             <ManagementSearch label={t('searchUsers')} value={search} onChangeText={setSearch} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, marginBottom: 4 }}>
-              <Chip label={t('awaitingApproval', { count: pendingCount })} selected={pendingOnly} onPress={() => setPendingOnly(!pendingOnly)} />
+              <Chip label={t('awaitingApproval', { count: pendingCount })} selected={pendingOnly} onPress={() => { setPendingOnly(!pendingOnly); setDeletedOnly(false); }} />
+              {(deletedCount > 0 || deletedOnly) && <Chip label={t('deletedUsers', { count: deletedCount })} selected={deletedOnly}
+                onPress={() => { setDeletedOnly(!deletedOnly); setPendingOnly(false); exitMergeMode(); }} />}
               {ROLES.map((r) => <Chip key={r} label={t(ROLE_KEYS[r])} selected={role === r} onPress={() => setRole(r)} />)}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>
@@ -204,8 +228,8 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
         )}
         renderItem={({ item: user }) => {
           const email = user.email?.trim();
-          const roleText = `${user.role && ROLE_KEYS[user.role] ? t(ROLE_KEYS[user.role]) : user.role}${user.approval_status === 'pending' ? ` · ${t('awaitingApprovalShort')}` : user.approval_status === 'rejected' ? ` · ${t('rejected')}` : ''}`;
-          const canSelect = canEditUser(user, me) || (me.is_admin && user.id === me.id);
+          const roleText = `${user.role && ROLE_KEYS[user.role] ? t(ROLE_KEYS[user.role]) : user.role}${user.approval_status === 'pending' ? ` · ${t('awaitingApprovalShort')}` : user.approval_status === 'rejected' ? ` · ${t('rejected')}` : ''}${user.deleted_at ? ` · ${t('deletedStatus')}` : ''}`;
+          const canSelect = !user.deleted_at && (canEditUser(user, me) || (me.is_admin && user.id === me.id));
           const isSelected = selectedIds.has(user.id);
           const rowContent = (
             <>
@@ -239,7 +263,10 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                   )}
                 </View>
               </View>
-              {!mergeMode && canEditUser(user, me) && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={() => void remove(user)}
+              {!mergeMode && canEditUser(user, me) && user.deleted_at && <RowActions name={user.name} onRestore={() => void restore(user)}
+                onDelete={me.is_admin ? () => void purge(user) : undefined}
+                deleteText={t('deletePermanently')} deleteAccessibilityLabel={t('purgeNamed', { name: user.name })} />}
+              {!mergeMode && canEditUser(user, me) && !user.deleted_at && <RowActions name={user.name} onEdit={() => setEditing(user)} onDelete={user.is_admin ? undefined : () => void remove(user)}
                 onApprove={isUnapproved(user) ? () => void decide(user, 'approved') : undefined}
                 onReject={!user.is_admin && user.id !== me.id && user.approval_status !== 'rejected' ? () => void decide(user, 'rejected') : undefined} />}
             </>

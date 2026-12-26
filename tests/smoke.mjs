@@ -390,7 +390,7 @@ db.exec(`DROP TRIGGER fail_link; DELETE FROM users WHERE id = 'poison'`);
 // Delete a user
 const del = await admin('/v1/admin/users/delete', { body: { email: 'ed@example.org' } });
 assert.deepEqual(await del.json(), { ok: true, deleted: 1 });
-assert.equal(db.prepare('SELECT COUNT(*) n FROM users WHERE id = ?').get(users['ed@example.org'].id).n, 0);
+assert.ok(db.prepare('SELECT deleted_at FROM users WHERE id = ?').get(users['ed@example.org'].id).deleted_at, 'deletion keeps the record');
 assert.equal((await admin('/v1/admin/users', { method: 'GET', e: { ...env, ADMIN_API_KEY: undefined }, adminKey: 'x' })).status, 401, 'admin key path is disabled without ADMIN_API_KEY');
 
 // Lockout after five wrong attempts, even if the correct code follows
@@ -614,8 +614,11 @@ await admin(`/v1/admin/users/${nu.id}`, { method: 'PUT', body: { name: 'New Name
 assert.equal((await call(`/v1/admin/users/${bossId}`, { method: 'PUT', bearer: boss.token, body: { name: 'Boss', is_admin: false, associated_centers: [c1.id] } })).status, 409, 'self-demotion');
 assert.equal((await call(`/v1/admin/users/${bossId}`, { method: 'DELETE', bearer: boss.token })).status, 409, 'self-delete');
 assert.equal((await call(`/v1/admin/users/${nu.id}`, { method: 'PUT', bearer: boss.token, body: { name: 'New Name', is_admin: false, associated_centers: [c1.id] } })).status, 200, 'another admin may be demoted');
+await admin(`/v1/admin/users/${nu.id}`, { method: 'PUT', body: { name: 'New Name', is_admin: true } });
+assert.equal((await call(`/v1/admin/users/${nu.id}`, { method: 'DELETE', bearer: boss.token })).status, 409, 'another admin cannot be deleted');
+await admin(`/v1/admin/users/${nu.id}`, { method: 'PUT', body: { name: 'New Name', is_admin: false, associated_centers: [c1.id] } });
 assert.equal((await call(`/v1/admin/users/${nu.id}`, { method: 'DELETE', bearer: boss.token })).status, 200);
-assert.equal(db.prepare('SELECT COUNT(*) n FROM users WHERE id = ?').get(nu.id).n, 0);
+assert.ok(db.prepare('SELECT deleted_at FROM users WHERE id = ?').get(nu.id).deleted_at);
 assert.equal((await admin('/v1/admin/users/delete', { body: { email: 'nobody@example.org' } })).status, 200);
 
 // Editors can view overlapping memberships, but can change only exclusively scoped users.

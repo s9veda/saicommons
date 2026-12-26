@@ -1,5 +1,9 @@
 # saicommons design
 
+## Deleted users
+
+Deleting a user (self-service or by a manager) sets `deleted_at` and keeps the record. Administrator accounts cannot be deleted or merged away (409); administrator access must be removed first, and the last administrator cannot lose it. Deleted users cannot sign in (`403` with code `account_deleted` after a valid code), are left out of the directory, center counts, administrator counts, and `GET /v1/admin/users` unless `include_deleted=true`, and must be restored before editing, approving, or merging. Their email stays reserved, and a no-email user's name stays reserved in their centers.
+
 ## API
 
 Request bodies are JSON. Client endpoints require `X-API-Key` (a per-app
@@ -17,6 +21,7 @@ additional details.
 | `POST /v1/review-login` | `email`, `password` | When explicitly configured for the client, returns a scoped review user and token |
 | `POST /v1/verify-otp` | `email`, `otp_code` (6 digits) | `{"user": {...}, "token": "..."}`; 403 with no token while the user is `pending` or `rejected`; 409 for signup with an existing email |
 | `GET /v1/session` | `Authorization: Bearer <token>` | `{"user": {...}, "authentication": "otp" \| "name" \| "review" \| null, "verified_email": string \| null}` |
+| `DELETE /v1/account` | client key and own bearer | Marks the caller deleted (`deleted_at`), ends their sessions, and clears SSO cookies. All data is kept, here and in sibling apps. 403 for review accounts, 409 for administrators |
 | `POST /v1/logout` | client key, optional bearer | Clears cross-domain SSO cookies and returns `{"ok":true}`; bearer tokens remain valid until expiry, user deletion, or session-version revocation |
 
 `register` and `login` return the same generic `{"ok":true,"message":...}` whether or not the account exists, so they do not reveal registered emails. Registering an existing email sends a code; after successful verification the API returns `Email already exists, sign in instead` without issuing a session or overwriting the stored profile or centers. Sign-in remains subject to the account's approval status and permissions. Failure to send a register email returns 503; sign-in delivery failures are logged but still return the generic response to preserve account privacy. Clients discard bearer tokens on sign-out; deleting a user or incrementing their session version revokes them.
@@ -66,7 +71,9 @@ Modeled on saisongs' `centers` (name unique case-insensitively, `badge_text_colo
 | `POST /v1/admin/users` / `PUT /v1/admin/users/:id` / `DELETE /v1/admin/users/:id` | User fields; email may be edited and `revoke_sessions` requests revocation on update | Editors may create users only in their centers and edit/delete non-admin users whose memberships are entirely within those centers |
 | `POST /v1/admin/users/:id/approval` | `{"status":"approved"}` or `{"status":"rejected"}` | Approves or rejects a user; rejection revokes existing sessions |
 | `POST /v1/admin/users/merge` | `{"target_user_id": string, "source_user_ids": string[]}` (1-50 sources) | Deletes source users, adds their centers to the target, clears OTP codes for deleted source emails, and returns `{ok, user, merged_count, added_center_ids}` in one transaction; same permission scope as user editing, and the last administrator cannot be removed |
-| `POST /v1/admin/users/delete` | `{email}` | Removes the user and their center links |
+| `POST /v1/admin/users/delete` | `{email}` | Marks the user deleted, like `DELETE /v1/admin/users/:id` |
+| `POST /v1/admin/users/:id/restore` | | Restores a deleted user with their previous centers and roles; they sign in again |
+| `DELETE /v1/admin/users/:id?permanent=true` | | Administrators only, for already deleted users. Removes app data (`/account-cleanup` over service bindings, authorized by `ACCOUNT_CLEANUP_SECRET`), then the user and OTP records, and scrubs their email from audit columns and feedback. 409 if not deleted first; 502/503 (nothing erased from Sai Commons) if an app cleanup cannot run |
 
 **Management authorization** is either `X-Admin-Key` (`ADMIN_API_KEY`, server-to-server) or a client key plus an OTP-authenticated bearer token of an administrator or editor. A configured review token also permits scoped editor access to its demo center. Center management and import remain admin-only. Import cannot remove an existing admin's role; use user editing for that.
 
@@ -106,6 +113,12 @@ The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts o
 See [database/schema.sql](../database/schema.sql): `centers`, `users` (center memberships and editor permissions in JSON arrays `associated_centers` and `editor_for`), `otp_codes` (one active code per email, pending registration profile, attempts), `otp_request_log` (throttling), and `feedback` (submitted feedback, status, and admin notes). The code checks center and user references itself. Center IDs are numeric in API responses and arrays, and stored as decimal text in `centers.id`. The schema initializes new databases; it does not upgrade existing tables.
 
 ### Upgrade and preflight
+
+Databases already upgraded (with `name_key`) need one more column before this API version is deployed:
+
+```sql
+ALTER TABLE users ADD COLUMN deleted_at TEXT;
+```
 
 Databases that predate the approval workflow need these columns before
 deploying the Worker. Back up the database and stop writes before upgrading.

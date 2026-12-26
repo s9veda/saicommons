@@ -62,6 +62,7 @@ function createDrawer(management = null) {
     './DrawerStyles': { getDrawerStyles: () => ({}) },
     './api': { api: {}, ApiError: Error },
     './ManagementView': { ManagementView: 'ManagementView' },
+    './AccountSection': { DeleteAccount: 'DeleteAccount', PrivacyLink: 'PrivacyLink', DEFAULT_PRIVACY_URL: 'https://example.test/privacy' },
     './DrawerRender': render,
     './types': { SectionOrder: { SIGN_IN: 1, SIGN_UP: 2, REVIEW_ACCESS: 3, MANAGE_CENTERS: 4, MANAGE_USERS: 5, SEND_FEEDBACK: 6, MANAGE_FEEDBACK: 7, EXTERNAL_START: 11 } },
   });
@@ -308,7 +309,7 @@ test('web users and centers have the same spacing between add and search', () =>
     'react/jsx-runtime': { jsx: element, jsxs: element },
     'react-native': { FlatList: 'FlatList', Platform: { OS: 'web' }, Text: 'Text', View: 'View' },
     './api': { ApiError: Error, api: {} },
-    './ColorPicker': {}, './userFilters': {},
+    './ColorPicker': {}, './userFilters': { adminMemberIds: () => [] },
     './managementUi': {
       useManagementTheme: () => ({ managementStyles: {} }),
       AddButton: 'AddButton', Badge: 'Badge', ManagementSearch: 'ManagementSearch',
@@ -346,8 +347,15 @@ test('delete confirmation describes users without email', () => {
     const list = walk(tree).find((item) => item?.type === 'FlatList');
     const actions = walk(list.props.renderItem({ item: account })).find((item) => item?.type === 'RowActions');
     actions.props.onDelete();
-    assert.equal(messages.at(-1), `Delete Test (${expected})?`);
+    assert.equal(messages.at(-1), `Delete Test (${expected})? You can restore them later.`);
   }
+});
+
+test('deleted users are hidden until the deleted filter is chosen', () => {
+  const account = { ...user, deleted_at: '2026-12-25T00:00:00Z' };
+  const tree = usersScreen('web', account, [], async () => false);
+  const list = walk(tree).find((item) => item?.type === 'FlatList');
+  assert.equal(list.props.data.length, 0);
 });
 
 test('missing email displays a fallback and does not match a search for null', () => {
@@ -598,4 +606,14 @@ test('feedback screen filters entries and confirms before deleting', async () =>
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(deleted, ['fb-1']);
   assert.equal(reloads, 1);
+});
+
+test('account deletion is offered only when signed in, and the privacy link always', () => {
+  const drawer = createDrawer();
+  const types = (isAdmin, props) => drawer(isAdmin, false, props).map((node) => node?.type);
+  assert.ok(types(false).includes('DeleteAccount'));
+  assert.ok(types(false).includes('PrivacyLink'));
+  assert.ok(!types(null).includes('DeleteAccount'));
+  assert.ok(types(null).includes('PrivacyLink'));
+  assert.ok(!types(false, { enableAccountDeletion: false }).includes('DeleteAccount'));
 });

@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS users (
   -- Self-registered users start as 'pending' and cannot sign in until an admin or center editor approves them.
   approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('approved', 'pending', 'rejected')),
   approved_by TEXT,
-  approved_at TEXT
+  approved_at TEXT,
+  deleted_at TEXT
 );
 
 -- At most one active OTP per email; a new request replaces the previous one.

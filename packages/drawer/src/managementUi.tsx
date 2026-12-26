@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check as CheckIcon, Pencil, Trash2, X } from 'lucide-react-native';
+import { Check as CheckIcon, Pencil, Trash2, X, RotateCcw } from 'lucide-react-native';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useDrawerTheme } from './Context';
 import { createStyles } from './ui';
@@ -91,8 +91,9 @@ export function Check({ label, value, onChange, disabled }: { label: string; val
   );
 }
 
-export function RowActions({ name, onEdit, onDelete, onApprove, onReject }: {
-  name: string; onEdit: () => void; onDelete: () => void; onApprove?: () => void; onReject?: () => void;
+export function RowActions({ name, onEdit, onDelete, onApprove, onReject, onRestore, deleteText, deleteAccessibilityLabel }: {
+  name: string; onEdit?: () => void; onDelete?: () => void; onApprove?: () => void; onReject?: () => void; onRestore?: () => void;
+  deleteText?: string; deleteAccessibilityLabel?: string;
 }) {
   const colors = useDrawerTheme();
   const { width } = useWindowDimensions();
@@ -111,14 +112,18 @@ export function RowActions({ name, onEdit, onDelete, onApprove, onReject }: {
         <X color={colors.danger} size={17} strokeWidth={1.3} />
         {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('reject')}</Text> : null}
       </Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel={t('editNamed', { name })} onPress={onEdit} style={actionStyle}>
+      {onRestore && <Pressable accessibilityRole="button" accessibilityLabel={t('restoreNamed', { name })} onPress={onRestore} style={actionStyle}>
+        <RotateCcw color={mutedColor} size={17} strokeWidth={1.3} />
+        {isWideLayout ? <Text style={styles.rowActionText}>{t('restore')}</Text> : null}
+      </Pressable>}
+      {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={t('editNamed', { name })} onPress={onEdit} style={actionStyle}>
         <Pencil color={mutedColor} size={16} strokeWidth={1.3} />
         {isWideLayout ? <Text style={styles.rowActionText}>{t('edit')}</Text> : null}
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('deleteNamed', { name })} onPress={onDelete} style={actionStyle}>
+      </Pressable>}
+      {onDelete && <Pressable accessibilityRole="button" accessibilityLabel={deleteAccessibilityLabel ?? t('deleteNamed', { name })} onPress={onDelete} style={actionStyle}>
         <Trash2 color={colors.danger} size={17} strokeWidth={1.3} />
-        {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{t('delete')}</Text> : null}
-      </Pressable>
+        {isWideLayout ? <Text style={[styles.rowActionText, { color: colors.danger }]}>{deleteText ?? t('delete')}</Text> : null}
+      </Pressable>}
     </View>
   );
 }

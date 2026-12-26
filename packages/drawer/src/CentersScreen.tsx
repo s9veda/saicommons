@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, Platform, Text, View } from 'react-native';
 import { ApiError, api, type Center, type User } from './api';
 import { ColorPicker } from './ColorPicker';
-import { usersWithEmail } from './userFilters';
+import { adminMemberIds, usersWithEmail } from './userFilters';
 import { AddButton, Badge, Button, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 
@@ -57,6 +57,11 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
         contentContainerStyle={{ paddingBottom: 28 }}
         renderItem={({ item: center }) => {
           const centerColor = center.badge_text_color || DEFAULT_COLOR;
+          // Admin outranks editor, so an admin is listed and counted only as an admin.
+          const adminIds = [...new Set([...adminMemberIds(users, center.id), ...center.editor_ids.filter((id) => usersById.get(id)?.is_admin)])];
+          const editorIds = center.editor_ids.filter((id) => !adminIds.includes(id));
+          const byName = (a: string, b: string) => (usersById.get(a)?.name ?? t('unknown')).localeCompare(usersById.get(b)?.name ?? t('unknown'));
+          const listedIds = [...[...editorIds].sort(byName), ...[...adminIds].sort(byName)];
           return (
             <View style={managementStyles.content}><View style={managementStyles.row}>
               <View style={managementStyles.rowMain}>
@@ -79,17 +84,17 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                   <Text style={[managementStyles.rowMeta, { marginTop: 0 }]}>{centerColor}</Text>
                 </View>
                 <Text style={managementStyles.rowMeta}>
-                  {t(center.member_count === 1 ? 'countMember' : 'countMembers', { count: center.member_count })} · {t(center.editor_ids.length === 1 ? 'countEditor' : 'countEditors', { count: center.editor_ids.length })}
+                  {t(center.member_count === 1 ? 'countMember' : 'countMembers', { count: center.member_count })} · {t(editorIds.length === 1 ? 'countEditor' : 'countEditors', { count: editorIds.length })} · {t(adminIds.length === 1 ? 'countAdmin' : 'countAdmins', { count: adminIds.length })}
                 </Text>
-                {center.editor_ids.length > 0 && (
+                {listedIds.length > 0 && (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-                    {center.editor_ids.map((id, idx) => {
+                    {listedIds.map((id, idx) => {
                       const user = usersById.get(id);
                       const isAdmin = user?.is_admin === true;
                       return (
                         <Text key={id} style={[managementStyles.rowMeta, { color: isAdmin ? '#047857' : undefined }]}>
                           {user?.name ?? t('unknown')}
-                          {idx < center.editor_ids.length - 1 && ', '}
+                          {idx < listedIds.length - 1 && ', '}
                         </Text>
                       );
                     })}
@@ -124,9 +129,15 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const validColor = /^#[0-9a-fA-F]{6}$/.test(color);
-  const eligibleUsers = usersWithEmail(users);
-  const editorOptions = eligibleUsers.map((u) => ({ id: u.id, label: `${u.name} (${u.email})` }));
-  const editorCount = editorIds.size;
+  // Admins are not offered as editors. Any existing assignment of theirs is kept unchanged on save.
+  const eligibleUsers = usersWithEmail(users).filter((u) => !u.is_admin);
+  const editorOptions = eligibleUsers
+    .map((u) => ({ id: u.id, label: `${u.name} (${u.email})` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const assignedAdminIds = [...editorIds].filter((id) => users.some((u) => u.id === id && u.is_admin));
+  const shownEditorIds = new Set([...editorIds].filter((id) => !assignedAdminIds.includes(id)));
+  const editorCount = shownEditorIds.size;
+  const changeEditors = (next: Set<string>) => setEditorIds(new Set([...next, ...assignedAdminIds]));
 
   async function save() {
     setBusy(true);
@@ -164,8 +175,8 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
       <Text style={managementStyles.formLabel}>{t('centerEditors', { count: editorCount })}</Text>
       <MultiSelectDropdown
         options={editorOptions}
-        selected={editorIds}
-        onChange={setEditorIds}
+        selected={shownEditorIds}
+        onChange={changeEditors}
         title={t('centerEditorsTitle')}
         hint={t('centerEditorsHint')}
         placeholder={t('noOptionsSelected')}

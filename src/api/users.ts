@@ -6,6 +6,7 @@ export interface UserRow {
   is_admin: number | null; associated_centers: string | null; editor_for: string | null;
   session_version: number; approval_status: ApprovalStatus;
   approved_by?: string | null; approved_at?: string | null;
+  deleted_at?: string | null;
 }
 export type ApprovalStatus = 'approved' | 'pending' | 'rejected';
 export interface Profile { name: string; gender: string | null; associated_centers: number[] }
@@ -14,7 +15,7 @@ export interface Profile { name: string; gender: string | null; associated_cente
 const GENDERS = ['Male', 'Female', 'Boy', 'Girl', 'Other'];
 
 export const USER_SELECT = `SELECT u.id, u.email, u.name, u.gender, u.is_admin,
-  u.associated_centers, u.editor_for, u.session_version, u.approval_status, u.approved_by, u.approved_at FROM users u`;
+  u.associated_centers, u.editor_for, u.session_version, u.approval_status, u.approved_by, u.approved_at, u.deleted_at FROM users u`;
 
 function parseIds(value: string | null): number[] {
   if (value === null) return [];
@@ -34,6 +35,8 @@ export function publicUser(row: UserRow) {
     is_admin: isAdmin, editor_for: editorFor,
     role: isAdmin ? 'admin' : editorFor.length > 0 ? 'editor' : 'viewer',
     approval_status: row.approval_status,
+    // Only management views ever see a deleted account.
+    ...(row.deleted_at ? { deleted_at: row.deleted_at } : {}),
   };
 }
 

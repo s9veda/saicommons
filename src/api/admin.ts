@@ -3,6 +3,7 @@ import { HttpError, json, normalizeEmail, readJson, type Ctx } from './common';
 import { USER_SELECT, assertCentersExist, managedUser, parseCenterList, parseProfile, publicUser, type UserRow } from './users';
 import { nameKey } from './name-key.mjs';
 import { managerTransaction } from './manager-transaction';
+import { ADMIN_UNDELETABLE, purgeAccount } from './account';
 
 const MAX_IMPORT = 100;
 
@@ -28,6 +29,7 @@ export async function adminImport(ctx: Ctx): Promise<Response> {
       const { rows } = await query(ctx.env, 'SELECT id FROM users WHERE email = ? AND is_admin = 1', [email]);
       if (rows.length) throw new HttpError(409, 'Use user editing to remove administrator access');
     }
+    await assertEmailNotDeleted(ctx, email);
     associated.forEach((id) => allCenters.add(id));
     statements.push({
       sql: `INSERT INTO users (id, email, name, name_key, gender, is_admin, registered_via, associated_centers, editor_for, created_at, updated_at)
@@ -106,6 +108,15 @@ function mutationGuard(ctx: Ctx, centers: number[] | null, target: boolean): { s
   };
 }
 
+async function assertEmailNotDeleted(ctx: Ctx, email: string): Promise<void> {
+  const { rows } = await query(ctx.env, 'SELECT id FROM users WHERE email = ? AND deleted_at IS NOT NULL', [email]);
+  if (rows.length) throw new HttpError(409, 'This email belongs to a deleted account; restore it instead');
+}
+
+function assertNotDeleted(user: { deleted_at?: string | null }): void {
+  if (user.deleted_at) throw new HttpError(409, 'Restore this deleted user first');
+}
+
 async function loadUser(ctx: Ctx, id: string) {
   const { rows } = await query(ctx.env, `${USER_SELECT} WHERE u.id = ?`, [id]);
   return rows[0] ? publicUser(rows[0] as unknown as UserRow) : null;
@@ -115,7 +126,7 @@ async function loadUser(ctx: Ctx, id: string) {
 async function assertAdminRemovable(ctx: Ctx, target: { id: string; email: string | null; is_admin: boolean }, action: string): Promise<void> {
   if (!target.is_admin) return;
   if (ctx.actor === target.email) throw new HttpError(409, `You cannot ${action} your own administrator account`);
-  const { rows } = await query(ctx.env, 'SELECT COUNT(*) AS n FROM users WHERE is_admin = 1');
+  const { rows } = await query(ctx.env, 'SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND deleted_at IS NULL');
   if (Number(rows[0].n) <= 1) throw new HttpError(409, `Cannot ${action} the last administrator`);
 }
 
@@ -130,6 +141,7 @@ export async function adminCreate(ctx: Ctx): Promise<Response> {
   if (ctx.principal && !ctx.principal.isAdmin && isAdmin) throw new HttpError(403, 'Editors cannot assign administrator access');
   
   // Only check email uniqueness if email is provided
+  if (email) await assertEmailNotDeleted(ctx, email);
   if (email && (await query(ctx.env, 'SELECT id FROM users WHERE email = ?', [email])).rows.length > 0) {
     throw new HttpError(409, 'A user with this email already exists');
   }
@@ -150,6 +162,7 @@ export async function adminUpdate(ctx: Ctx): Promise<Response> {
   const payload = await readJson(ctx.request);
   const current = await loadUser(ctx, id);
   if (!current) throw new HttpError(404, 'User not found');
+  assertNotDeleted(current);
   const profile = parseProfile(payload);
   const { isAdmin, editorFor } = parseFlags(payload);
   const associated = [...new Set([...profile.associated_centers, ...editorFor])];
@@ -165,7 +178,7 @@ export async function adminUpdate(ctx: Ctx): Promise<Response> {
   const updated = await query(ctx.env, `UPDATE users SET email = ?, name = ?, name_key = ?, gender = ?, is_admin = ?, associated_centers = ?, editor_for = ?,
     session_version = session_version + CASE WHEN email IS NULL AND ? IS NOT NULL AND ? = 1 THEN 1 ELSE ? END,
     updated_at = ? WHERE id = ? AND ${guard.sql}
-    AND (users.is_admin = 0 OR ? = 1 OR (users.id != ? AND (SELECT COUNT(*) FROM users WHERE is_admin = 1) > 1)) RETURNING id`,
+    AND (users.is_admin = 0 OR ? = 1 OR (users.id != ? AND (SELECT COUNT(*) FROM users WHERE is_admin = 1 AND deleted_at IS NULL) > 1)) RETURNING id`,
   [email, profile.name, nameKey(profile.name), profile.gender, isAdmin ? 1 : 0, JSON.stringify(associated), JSON.stringify(editorFor), email,
     isAdmin || editorFor.length > 0 ? 1 : 0, payload.revoke_sessions === true ? 1 : 0,
     new Date().toISOString(), id, ...guard.args, isAdmin ? 1 : 0, ctx.principal?.id ?? '']);
@@ -180,6 +193,7 @@ export async function adminSetApproval(ctx: Ctx): Promise<Response> {
   if (status !== 'approved' && status !== 'rejected') throw new HttpError(400, "status must be 'approved' or 'rejected'");
   const current = await loadUser(ctx, id);
   if (!current) throw new HttpError(404, 'User not found');
+  assertNotDeleted(current);
   if (current.is_admin && status === 'rejected') throw new HttpError(409, 'Administrators cannot be rejected; remove their access by editing them');
   const guard = mutationGuard(ctx, null, true);
   const now = new Date().toISOString();
@@ -199,38 +213,63 @@ export async function adminSetApproval(ctx: Ctx): Promise<Response> {
 
 export async function adminList(ctx: Ctx): Promise<Response> {
   const principal = ctx.principal;
+  // Deleted accounts are opt-in so that other consumers of this list do not show them.
+  const active = new URL(ctx.request.url).searchParams.get('include_deleted') === 'true' ? '1' : 'u.deleted_at IS NULL';
   const review = principal ? reviewManagerClause(principal) : { sql: '', args: [] };
   const { rows } = principal
-    ? await query(ctx.env, `${USER_SELECT} WHERE EXISTS (
+    ? await query(ctx.env, `${USER_SELECT} WHERE ${active} AND EXISTS (
         SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
           AND manager.email IS NOT NULL AND (manager.is_admin = 1 OR EXISTS (
             SELECT 1 FROM json_each(COALESCE(manager.editor_for, '[]')) allowed,
               json_each(COALESCE(u.associated_centers, '[]')) member WHERE allowed.value = member.value
           )) ${review.sql}
       ) ORDER BY u.email`, [principal.id, principal.sessionVersion, ...review.args])
-    : await query(ctx.env, `${USER_SELECT} ORDER BY u.email`);
+    : await query(ctx.env, `${USER_SELECT} WHERE ${active} ORDER BY u.email`);
   if (principal && rows.length === 0) throw new HttpError(403, 'Management authorization changed');
   return json(200, { users: rows.map((row) => managedUser(row as unknown as UserRow)) });
 }
 
-async function deleteUser(ctx: Ctx, id: string): Promise<Response> {
+/** Marks a user deleted; `permanent` erases an already deleted one and is reserved for administrators. */
+async function deleteUser(ctx: Ctx, id: string, permanent = false): Promise<Response> {
   if (ctx.principal?.review && ctx.principal.id === id) throw new HttpError(403, 'Review accounts cannot delete themselves');
   const user = await loadUser(ctx, id);
   if (!user) return json(200, { ok: true, deleted: 0 });
-  await assertAdminRemovable(ctx, user, 'delete');
+  if (permanent) {
+    if (ctx.principal && !ctx.principal.isAdmin) throw new HttpError(403, 'Only administrators can permanently delete users');
+    if (!user.deleted_at) throw new HttpError(409, 'Delete the user before deleting them permanently');
+    await purgeAccount(ctx, user, mutationGuard(ctx, null, false));
+    if (await loadUser(ctx, id)) throw new HttpError(403, 'You cannot manage this user');
+    return json(200, { ok: true, deleted: 1 });
+  }
+  if (user.deleted_at) return json(200, { ok: true, deleted: 0 });
   if (ctx.principal && !ctx.principal.isAdmin && user.is_admin) throw new HttpError(403, 'Editors cannot manage administrators');
+  if (user.is_admin) throw new HttpError(409, ADMIN_UNDELETABLE);
   const guard = mutationGuard(ctx, null, true);
-  await transaction(ctx.env, [
-    { sql: `DELETE FROM users WHERE id = ? AND ${guard.sql}
-      AND (users.is_admin = 0 OR (users.id != ? AND (SELECT COUNT(*) FROM users WHERE is_admin = 1) > 1))`,
-      args: [id, ...guard.args, ctx.principal?.id ?? ''] },
-    { sql: 'DELETE FROM otp_codes WHERE email = ? AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?)', args: [user.email, id] },
-  ]);
-  if (await loadUser(ctx, id)) throw new HttpError(403, 'You cannot manage this user');
+  const now = new Date().toISOString();
+  const updated = await query(ctx.env, `UPDATE users SET deleted_at = ?, updated_at = ?, session_version = session_version + 1
+    WHERE id = ? AND deleted_at IS NULL AND users.is_admin = 0 AND ${guard.sql}
+    RETURNING id`, [now, now, id, ...guard.args]);
+  if (updated.rows.length === 0) throw new HttpError(403, 'You cannot manage this user');
+  if (user.email) await query(ctx.env, 'DELETE FROM otp_codes WHERE email = ?', [user.email]);
   return json(200, { ok: true, deleted: 1 });
 }
 
-export const adminDeleteById = (ctx: Ctx) => deleteUser(ctx, ctx.params[0]);
+export const adminDeleteById = (ctx: Ctx) =>
+  deleteUser(ctx, ctx.params[0], new URL(ctx.request.url).searchParams.get('permanent') === 'true');
+
+export async function adminRestore(ctx: Ctx): Promise<Response> {
+  const id = ctx.params[0];
+  const current = await loadUser(ctx, id);
+  if (!current) throw new HttpError(404, 'User not found');
+  if (ctx.principal && !ctx.principal.isAdmin && current.is_admin) throw new HttpError(403, 'Editors cannot manage administrators');
+  if (current.deleted_at) {
+    const guard = mutationGuard(ctx, null, true);
+    const updated = await query(ctx.env, `UPDATE users SET deleted_at = NULL, updated_at = ? WHERE id = ? AND ${guard.sql} RETURNING id`,
+      [new Date().toISOString(), id, ...guard.args]);
+    if (updated.rows.length === 0) throw new HttpError(403, 'You cannot manage this user');
+  }
+  return json(200, { user: await loadUser(ctx, id) });
+}
 
 export async function adminDelete(ctx: Ctx): Promise<Response> {
   const email = normalizeEmail((await readJson(ctx.request)).email);
@@ -279,6 +318,7 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
     if (!found) throw new HttpError(404, 'One or more source users were not found');
     sources.push(found);
   }
+  [target, ...sources].forEach(assertNotDeleted);
 
   if (ctx.principal?.review && sourceIds.includes(ctx.principal.id)) {
     throw new HttpError(403, 'Review accounts cannot delete themselves');
@@ -295,18 +335,8 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
     }
   }
 
-  for (const s of sources) {
-    if (s.is_admin && (ctx.actor === s.email || ctx.principal?.id === s.id)) {
-      throw new HttpError(409, 'You cannot delete your own administrator account');
-    }
-  }
-  const sourceAdminCount = sources.filter((s) => s.is_admin).length;
-  if (sourceAdminCount > 0) {
-    const { rows } = await query(ctx.env, 'SELECT COUNT(*) AS n FROM users WHERE is_admin = 1');
-    if (Number(rows[0].n) - sourceAdminCount < 1) {
-      throw new HttpError(409, 'Cannot delete the last administrator');
-    }
-  }
+  // Merging deletes the sources.
+  if (sources.some((s) => s.is_admin)) throw new HttpError(409, ADMIN_UNDELETABLE);
 
   const mergedCenters = [...new Set([...target.associated_centers, ...sources.flatMap((s) => s.associated_centers)])];
   const addedCenterIds = mergedCenters.filter((id) => !target.associated_centers.includes(id));
@@ -316,7 +346,6 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
 
   const allUserIds = [targetId, ...sourceIds];
   const allPlaceholders = allUserIds.map(() => '?').join(',');
-  const sourcePlaceholders = sourceIds.map(() => '?').join(',');
   const guardClauses: string[] = [];
   const guardArgs: Array<string | number | null> = [];
 
@@ -352,16 +381,8 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
     guardArgs.push(...allUserIds, allUserIds.length);
   }
 
-  if (sourceAdminCount > 0) {
-    guardClauses.push(
-      `(SELECT COUNT(*) FROM users WHERE is_admin = 1 AND id NOT IN (${sourcePlaceholders})) >= 1`,
-    );
-    guardArgs.push(...sourceIds);
-    if (ctx.principal?.id) {
-      guardClauses.push(`NOT EXISTS (SELECT 1 FROM users WHERE id = ? AND is_admin = 1 AND id IN (${sourcePlaceholders}))`);
-      guardArgs.push(ctx.principal.id, ...sourceIds);
-    }
-  }
+  guardClauses.push(`NOT EXISTS (SELECT 1 FROM users WHERE is_admin = 1 AND id IN (${sourceIds.map(() => '?').join(',')}))`);
+  guardArgs.push(...sourceIds);
 
   const now = new Date().toISOString();
   const statements: Array<{ sql: string; args?: Array<string | number | null> }> = [

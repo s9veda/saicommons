@@ -17,6 +17,13 @@ export interface Env extends TursoEnv {
   APP_REVIEW_PASSWORD?: string;
   REVIEW_LOGIN_CENTER_ID?: string;
   REVIEW_LOGIN_CLIENTS?: string;
+  /** Shared with sibling app APIs to authorize their `/account-cleanup` route. */
+  ACCOUNT_CLEANUP_SECRET?: string;
+  BHAJAN_STUDIO_API?: AppBinding;
+  MANTRA_JAPAM_API?: AppBinding;
+}
+export interface AppBinding {
+  fetch(url: string, init?: RequestInit): Promise<Response>;
 }
 export interface Ctx {
   request: Request;

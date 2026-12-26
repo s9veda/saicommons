@@ -5,9 +5,9 @@ import { managerTransaction } from './manager-transaction';
 const COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 const CENTER_SELECT = `SELECT c.id, c.name, c.badge_text_color, c.created_by, c.updated_by, c.created_at, c.updated_at,
-  (SELECT json_group_array(id) FROM (SELECT u.id FROM users u WHERE EXISTS
+  (SELECT json_group_array(id) FROM (SELECT u.id FROM users u WHERE u.deleted_at IS NULL AND EXISTS
     (SELECT 1 FROM json_each(COALESCE(u.editor_for, '[]')) WHERE value = CAST(c.id AS INTEGER)) ORDER BY u.id)) AS editor_ids,
-  (SELECT COUNT(*) FROM users u WHERE EXISTS
+  (SELECT COUNT(*) FROM users u WHERE u.deleted_at IS NULL AND EXISTS
     (SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) WHERE value = CAST(c.id AS INTEGER))) AS member_count
   FROM centers c`;
 
@@ -41,7 +41,7 @@ async function parseCenter(payload: Record<string, unknown>, ctx: Ctx): Promise<
     }
     editorIds = [...new Set(list as string[])];
     if (editorIds.length > 0) {
-      const { rows } = await query(ctx.env, `SELECT id, email, name FROM users WHERE id IN (${editorIds.map(() => '?').join(',')})`, editorIds);
+      const { rows } = await query(ctx.env, `SELECT id, email, name FROM users WHERE deleted_at IS NULL AND id IN (${editorIds.map(() => '?').join(',')})`, editorIds);
       if (rows.length !== editorIds.length) throw new HttpError(400, 'editor_ids contains an unknown user');
       if (rows.some((row) => !row.email || String(row.name).includes('&'))) {
         throw new HttpError(400, 'Editors must have an email and cannot be pairs');
@@ -103,7 +103,7 @@ export async function updateCenter(ctx: Ctx): Promise<Response> {
     // Removed editors stay associated with the center as viewers, as in saisongs.
     statements.push({
       sql: `UPDATE users SET editor_for = (SELECT json_group_array(value) FROM json_each(COALESCE(users.editor_for, '[]')) WHERE value != ?)
-        WHERE EXISTS (SELECT 1 FROM json_each(COALESCE(users.editor_for, '[]')) WHERE value = ?)`,
+        WHERE deleted_at IS NULL AND EXISTS (SELECT 1 FROM json_each(COALESCE(users.editor_for, '[]')) WHERE value = ?)`,
       args: [id, id],
     });
     for (const userId of input.editorIds) {
@@ -125,14 +125,14 @@ export async function deleteCenter(ctx: Ctx): Promise<Response> {
   const id = parseId(ctx.params[0]);
   const existing = await query(ctx.env, 'SELECT id FROM centers WHERE CAST(id AS INTEGER) = ?', [id]);
   if (existing.rows.length === 0) throw new HttpError(404, 'Center not found');
-  const { rows } = await query(ctx.env, `SELECT u.name, EXISTS
+  const { rows } = await query(ctx.env, `SELECT u.name, u.deleted_at, EXISTS
     (SELECT 1 FROM json_each(COALESCE(u.editor_for, '[]')) WHERE value = ?) AS can_edit
     FROM users u WHERE EXISTS (SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) WHERE value = ?)
     ORDER BY u.name LIMIT 20`, [id, id]);
   if (rows.length > 0) {
     return json(409, {
       error: 'Cannot delete center while users are associated with it',
-      dependencies: { type: 'users', items: rows.map((row) => `${row.name}${Number(row.can_edit) ? ' (editor)' : ''}`) },
+      dependencies: { type: 'users', items: rows.map((row) => `${row.name}${Number(row.can_edit) ? ' (editor)' : ''}${row.deleted_at ? ' (deleted)' : ''}`) },
     });
   }
   const principal = ctx.principal;

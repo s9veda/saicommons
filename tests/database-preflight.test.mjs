@@ -8,7 +8,7 @@ import { nameKey } from '../src/api/name-key.mjs';
 const schema = readFileSync(new URL('../database/schema.sql', import.meta.url), 'utf8');
 const legacySchema = schema.split('-- BEGIN USER INTEGRITY')[0]
   .replace('  name_key TEXT,\n', '')
-  .replace(/  last_login_at TEXT,\n  session_version[\s\S]*?approved_at TEXT\n/, '  last_login_at TEXT\n')
+  .replace(/  last_login_at TEXT,\n  session_version[\s\S]*?deleted_at TEXT\n/, '  last_login_at TEXT\n')
   .replace(/CREATE INDEX IF NOT EXISTS users_unapproved[^\n]*\n/, '');
 
 function setup(withSession = true) {
@@ -152,6 +152,7 @@ test('one schema initializes fresh databases and legacy upgrades preserve sessio
     const row = db.prepare("SELECT name_key, session_version FROM users WHERE id = 'legacy'").get();
     assert.equal(row.name_key, nameKey('Legacy'));
     assert.equal(row.session_version, withSession ? 7 : 0);
+    assert(columns(db).includes('deleted_at'));
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'users_email_unique'").get());
     db.close();
   }

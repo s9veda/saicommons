@@ -7,6 +7,26 @@ sent through Brevo. The Expo Admin app runs on web, iOS, and Android.
 - [Design and API reference](docs/DESIGN.md)
 - [Reusable profile drawer](packages/drawer/README.md)
 
+## Account deletion
+
+Deleting an account marks it deleted (`users.deleted_at`) and keeps its data.
+Managers can restore it from the Users screen ("Deleted" filter).
+Administrator accounts cannot be deleted; another administrator must remove
+their access first.
+
+Before deploying this to an existing database, run:
+
+```sql
+ALTER TABLE users ADD COLUMN deleted_at TEXT;
+```
+
+Permanent deletion (administrators only) first calls `/account-cleanup` on
+`saibhajanstudio-api` and `saimantrajapam-api` through the service bindings in
+`src/api/wrangler.jsonc`. Set the same long random `ACCOUNT_CLEANUP_SECRET` for
+all three Workers, and deploy the two app APIs before this one. If an app cannot
+be cleaned, the account is not erased. Locally, permanent deletion needs the
+sibling APIs running under `wrangler dev`, or remove the `services` block.
+
 ## Repository layout
 
 - `src/api/`: Worker and Wrangler configuration.

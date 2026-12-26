@@ -191,6 +191,17 @@ Pass `drawerUser` to both `ProfileButton` and `ProfileDrawer`. When using
 `signedOutContent`, its sign-in flow must update the host user state; the
 drawer calls `onSignedIn` only for its built-in login.
 
+### Account deletion and privacy
+
+Signed-in users get a "Delete account" action (`enableAccountDeletion`, default
+`true`). The account is marked deleted and its data kept, so hosts add nothing.
+The drawer then calls `onSignOut`. The Users screen hides deleted accounts
+behind a "Deleted" filter, where managers restore them and administrators delete
+them permanently. Administrators see no delete action for administrator accounts,
+including their own.
+`privacyUrl` overrides the privacy policy link, which defaults to
+`https://saicommons.s9veda.org/privacy`.
+
 ### Theming
 
 Customize the appearance by passing a theme override:

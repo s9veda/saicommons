@@ -106,6 +106,7 @@ THEN 1 ELSE 0 END;`);
   }
   if (!columns.includes('approved_by')) statements.push('ALTER TABLE users ADD COLUMN approved_by TEXT;');
   if (!columns.includes('approved_at')) statements.push('ALTER TABLE users ADD COLUMN approved_at TEXT;');
+  if (!columns.includes('deleted_at')) statements.push('ALTER TABLE users ADD COLUMN deleted_at TEXT;');
   statements.push('ALTER TABLE users ADD COLUMN name_key TEXT;');
   statements.push('UPDATE users SET name_key = (SELECT name_key FROM migration_user_keys WHERE id = users.id);');
   const [setup, ...triggers] = integrity.split(/(?=CREATE TRIGGER )/);

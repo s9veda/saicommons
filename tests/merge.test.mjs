@@ -75,6 +75,7 @@ function createHarness() {
     './users': users,
     './name-key.mjs': { nameKey },
     './manager-transaction': managerTransaction,
+    './account': { ADMIN_UNDELETABLE: 'Administrator accounts cannot be deleted. Remove administrator access first.', purgeAccount: async () => { throw new Error('merge never purges'); } },
   });
 
   db.prepare("INSERT INTO centers (id, name, badge_text_color) VALUES ('1', 'Center A', '#112233')").run();
@@ -135,23 +136,18 @@ test('adminMergeUsers merges duplicate-name no-email user into target and unions
   assert.equal(db.prepare('SELECT email FROM otp_codes WHERE email = ?').get('ram2@example.org'), undefined);
 });
 
-test('adminMergeUsers blocks self-admin deletion and last-admin deletion', async () => {
+test('adminMergeUsers never deletes an administrator', async () => {
   const { admin, insertUser, makeCtx } = createHarness();
   insertUser({ id: 'admin-1', email: 'admin@example.org', name: 'Admin', isAdmin: 1, centers: [1] });
+  insertUser({ id: 'admin-2', email: 'second@example.org', name: 'Second', isAdmin: 1, centers: [1] });
   insertUser({ id: 'u-target', email: 'other@example.org', name: 'Other', centers: [1] });
 
-  await assert.rejects(
-    () => admin.adminMergeUsers(makeCtx({ target_user_id: 'u-target', source_user_ids: ['admin-1'] })),
-    /cannot delete your own administrator account/i,
-  );
-
-  await assert.rejects(
-    () => admin.adminMergeUsers(makeCtx(
-      { target_user_id: 'u-target', source_user_ids: ['admin-1'] },
-      { actor: 'admin-key', principal: null },
-    )),
-    /last administrator/i,
-  );
+  for (const source of ['admin-1', 'admin-2']) {
+    await assert.rejects(
+      () => admin.adminMergeUsers(makeCtx({ target_user_id: 'u-target', source_user_ids: [source] })),
+      /administrator accounts cannot be deleted/i,
+    );
+  }
 });
 
 test('adminMergeUsers enforces editor center boundaries', async () => {
