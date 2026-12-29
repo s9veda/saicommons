@@ -9,4 +9,5 @@ if [[ ! -f env/.dev.vars || ! -r env/.dev.vars ]]; then
   exit 1
 fi
 
-exec npx wrangler dev --config src/api/wrangler.jsonc --env-file "$ROOT/env/.dev.vars" "$@"
+cd src/api
+exec npx cf dev -- --env-file "$ROOT/env/.dev.vars" "$@"

@@ -11,6 +11,6 @@ module.exports = defineConfig([
     rules: { 'expo/no-dynamic-env-var': 'off' },
   },
   {
-    ignores: ['dist/*'],
+    ignores: ['dist/*', '**/.cloudflare/**'],
   },
 ]);

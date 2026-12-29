@@ -7,6 +7,10 @@ sent through Brevo. The Expo Admin app runs on web, iOS, and Android.
 - [Design and API reference](docs/DESIGN.md)
 - [Reusable profile drawer](packages/drawer/README.md)
 
+## Cloudflare CLI
+
+Each Worker is configured in `src/api/cloudflare.config.ts` or `src/web/cloudflare.config.ts` and deployed with the `cf` CLI, which uses Wrangler underneath. After cloning, run `npm install` in the repo root, `src/api`, and `src/web` (plus any other install steps), then sign in once with `cd src/api && npx cf auth login`. `cf` does not share Wrangler's sign-in.
+
 ## Account deletion
 
 Deleting an account marks it deleted (`users.deleted_at`) and keeps its data.
@@ -16,10 +20,10 @@ their access first.
 
 Permanent deletion (administrators only) first calls `/account-cleanup` on
 `saibhajanstudio-api` and `saimantrajapam-api` through the service bindings in
-`src/api/wrangler.jsonc`. Set the same long random `ACCOUNT_CLEANUP_SECRET` for
+`src/api/cloudflare.config.ts`. Set the same long random `ACCOUNT_CLEANUP_SECRET` for
 all three Workers, and deploy the two app APIs before this one. If an app cannot
 be cleaned, the account is not erased. Locally, permanent deletion needs the
-sibling APIs running under `wrangler dev`, or remove the `services` block.
+sibling APIs running under `cf dev`, or remove the `services` block.
 
 ## Repository layout
 
@@ -175,7 +179,7 @@ providers change.
 Review login is disabled until all four review settings are configured on the
 API Worker. Use the same `APP_REVIEW_EMAIL` and `APP_REVIEW_PASSWORD` values as
 Sai Bhajan Studio; do not commit or put the password in the app. Set them as
-Worker secrets with `npx wrangler secret put NAME --config src/api/wrangler.jsonc`
+Worker secrets with `cf workers secrets update NAME --worker saicommons-api`
 (replace `NAME` with each setting name). Configure `REVIEW_LOGIN_CLIENTS` with
 the actual Admin client IDs already present in `API_KEYS`, including the web
 client ID if web review access is needed. The client ID is the name on the
@@ -276,14 +280,14 @@ Web exports use the public app settings in `env/.prod.vars`, overridden by
 `env/.prod.vars.web` when present. They are embedded during the local export;
 Worker secrets cannot change the already-built app. Web deployment builds
 `src/dist` and publishes it as static assets to the `saicommons-web` Cloudflare
-Worker (`src/web/wrangler.jsonc`), which binds the route `saicommons.s9veda.org/*`
+Worker (`src/web/cloudflare.config.ts`), which binds the route `saicommons.s9veda.org/*`
 in zone `s9veda.org`. The API runs as a separate Cloudflare Worker (`saicommons-api`,
-`src/api/wrangler.jsonc`). Set `EXPO_PUBLIC_API_URL` to the API Worker's HTTPS URL
+`src/api/cloudflare.config.ts`). Set `EXPO_PUBLIC_API_URL` to the API Worker's HTTPS URL
 (e.g. `https://saicommons-api.s9veda.org`) and allow the web origin (`https://saicommons.s9veda.org`)
 in the API's `ALLOWED_ORIGINS`.
 
 API deployment
-uses `src/api/wrangler.jsonc` and requires `env/.prod.vars` in
+uses `src/api/cloudflare.config.ts` and requires `env/.prod.vars` in
 dotenv `KEY=value` format. Every entry is deployed as a secret; omitted existing
 secrets are retained. Values are read from the file without environment-variable
 expansion or overrides. `--dry-run` skips the file and does not upload secrets.
@@ -298,13 +302,13 @@ If Java is not on your path on macOS, Android Studio's bundled JDK can be used w
 
 The profile button opens the sign-in form or, when signed in, account and center access details. Administrators can manage centers, users, and feedback from the drawer; editors can manage users within their editor centers. The web app stores its token in browser local storage; native apps use Expo SecureStore (Keychain/Keystore). Sign out deletes the local token; managers can also revoke a user's sessions when editing the user.
 
-For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in `env/.prod.vars` or with `wrangler secret put`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `env/.env.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
+For deployments set `SESSION_SECRET`, `API_KEYS`, `ADMIN_API_KEY`, `ALLOWED_ORIGINS`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME` in `env/.prod.vars` or with `cf workers secrets update`. `API_KEYS` is a comma-separated list of `client=key` pairs, one per web/mobile app (see `env/.env.vars.example`). Never commit secrets. With `BREVO_API_KEY` unset, OTP codes are logged to the Worker console (development only).
 
 For example, to update an individual secret without deploying, run
-`npx wrangler secret put SESSION_SECRET --config src/api/wrangler.jsonc`
+`cf workers secrets update SESSION_SECRET --worker saicommons-api`
 from the repository root and provide the value at the prompt.
 
-The API Worker (`saicommons-api`) has no Wrangler `routes` in `src/api/wrangler.jsonc`; expose it at its Cloudflare Workers custom domain (e.g. `saicommons-api.s9veda.org`). Paths are rooted at `/v1`.
+The API Worker (`saicommons-api`) has no `domains` or fetch triggers in `src/api/cloudflare.config.ts`; expose it at its Cloudflare Workers custom domain (e.g. `saicommons-api.s9veda.org`). Paths are rooted at `/v1`.
 
 ## Validation
 

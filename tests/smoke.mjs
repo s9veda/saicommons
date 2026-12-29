@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { nameKey } from '../src/api/name-key.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outdir = path.join(root, '.wrangler', 'smoke-build');
-execFileSync('npx', ['wrangler', 'deploy', '--config', 'src/api/wrangler.jsonc', '--dry-run', '--outdir', outdir], { cwd: root, stdio: 'pipe' });
+const apiDir = path.join(root, 'src', 'api');
+execFileSync('npx', ['cf', 'build'], { cwd: apiDir, stdio: 'pipe' });
+const outdir = path.join(apiDir, '.cloudflare', 'output', 'v1', 'workers', 'default', 'bundle');
 const worker = (await import(`${pathToFileURL(path.join(outdir, 'index.js')).href}?t=${Date.now()}`)).default;
 
 // In-memory SQLite stands in for Turso's HTTP pipeline endpoint.
@@ -65,7 +66,7 @@ globalThis.fetch = async (url, init) => {
 
 const env = {
   SESSION_SECRET: 'test-secret', ADMIN_API_KEY: 'admin-key', ALLOWED_ORIGINS: 'https://app.example.org',
-  API_KEYS: 'web=front-key, bhajanstudio-ios=ios-key, malformed, =nokey',
+  API_KEYS: 'web=front-key, saibhajanstudio-ios=ios-key, malformed, =nokey',
   TURSO_DATABASE_URL: 'libsql://db.example.turso.io', TURSO_AUTH_TOKEN: 'turso-token', BREVO_API_KEY: 'brevo-key',
 };
 let ip = 0;
@@ -287,8 +288,8 @@ assert.equal((await call('/v1/session', { method: 'GET', key: 'ios-key', bearer:
 assert.equal((await call('/v1/session', { method: 'GET', key: 'front-key', bearer: ios.token })).status, 401, 'token is bound to its client');
 await call('/v1/register', { body: { email: 'ios@example.org', name: 'Ios', associated_centers: [c1.id] }, key: 'ios-key', fresh: true });
 assert.equal((await call('/v1/verify-otp', { body: { email: 'ios@example.org', otp_code: lastCode() }, key: 'ios-key' })).status, 403);
-assert.equal(db.prepare("SELECT registered_via FROM users WHERE email = 'ios@example.org'").get().registered_via, 'bhajanstudio-ios');
-assert.equal(db.prepare("SELECT client FROM otp_request_log WHERE email = 'ios@example.org'").get().client, 'bhajanstudio-ios');
+assert.equal(db.prepare("SELECT registered_via FROM users WHERE email = 'ios@example.org'").get().registered_via, 'saibhajanstudio-ios');
+assert.equal(db.prepare("SELECT client FROM otp_request_log WHERE email = 'ios@example.org'").get().client, 'saibhajanstudio-ios');
 
 // Login: unknown and known emails get identical responses; only known gets mail
 expire();
@@ -833,7 +834,7 @@ assert.equal(reviewInfo.authentication, 'review');
 assert.equal(reviewInfo.verified_email, null);
 assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: { ...reviewEnv, APP_REVIEW_PASSWORD: 'rotated-review-password' } })).status, 401);
 assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: env })).status, 401);
-assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: { ...reviewEnv, REVIEW_LOGIN_CLIENTS: 'bhajanstudio-ios' } })).status, 401);
+assert.equal((await call('/v1/session', { method: 'GET', bearer: reviewSession.token, e: { ...reviewEnv, REVIEW_LOGIN_CLIENTS: 'saibhajanstudio-ios' } })).status, 401);
 assert.equal((await call('/v1/centers', { bearer: reviewSession.token, body: { name: 'Review Cannot Create Center' }, e: reviewEnv })).status, 401);
 const reviewUsers = await (await call('/v1/admin/users', { method: 'GET', bearer: reviewSession.token, e: reviewEnv })).json();
 assert.deepEqual(reviewUsers.users.map((item) => item.id), [reviewer.id]);

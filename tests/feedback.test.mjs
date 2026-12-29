@@ -182,7 +182,7 @@ test('POST /v1/feedback resolves url from payload, referer, origin, or app clien
     const rPayload = await (await feedback.submitFeedback(makeCtx('https://auth.test/v1/feedback', {
       body: { feedback: 'From explicit url', url: '  app://saibhajanstudio/songs  ' },
       headers: { referer: 'https://ref.example.org/page', origin: 'https://orig.example.org' },
-      client: 'bhajanstudio-ios',
+      client: 'saibhajanstudio-ios',
     }))).json();
     assert.equal(db.prepare('SELECT url FROM feedback WHERE id = ?').get(rPayload.id).url, 'app://saibhajanstudio/songs');
 
@@ -202,9 +202,9 @@ test('POST /v1/feedback resolves url from payload, referer, origin, or app clien
 
     const rClient = await (await feedback.submitFeedback(makeCtx('https://auth.test/v1/feedback', {
       body: { feedback: 'From native client' },
-      client: 'bhajanstudio-ios',
+      client: 'saibhajanstudio-ios',
     }))).json();
-    assert.equal(db.prepare('SELECT url FROM feedback WHERE id = ?').get(rClient.id).url, 'app://bhajanstudio-ios');
+    assert.equal(db.prepare('SELECT url FROM feedback WHERE id = ?').get(rClient.id).url, 'app://saibhajanstudio-ios');
   } finally {
     db.close();
   }

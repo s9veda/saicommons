@@ -11,7 +11,8 @@ for arg in "$@"; do
       exit 1
       ;;
     --dry-run|-h|--help)
-      exec npx wrangler deploy --config src/api/wrangler.jsonc "$@"
+      cd src/api
+      exec npx cf deploy "$@"
       ;;
   esac
 done
@@ -30,4 +31,4 @@ node -e '
     process.exit(1);
   }
   process.stdout.write(JSON.stringify(values));
-' < env/.prod.vars | npx wrangler deploy --config src/api/wrangler.jsonc --secrets-file /dev/stdin "$@"
+' < env/.prod.vars | (cd src/api && npx cf deploy --secrets-file /dev/stdin "$@")

@@ -128,7 +128,7 @@ function apiKeyEntries(env: Env): { id: string; key: string }[] {
   }
   return entries;
 }
-/** API_KEYS is a comma-separated list of `client=key` pairs, e.g. `bhajanstudio-ios=sc_...`. Returns the matching client id. */
+/** API_KEYS is a comma-separated list of `client=key` pairs, e.g. `saibhajanstudio-ios=sc_...`. Returns the matching client id. */
 export async function identifyClient(request: Request, env: Env): Promise<string | null> {
   const provided = request.headers.get('x-api-key');
   if (!provided) return null;

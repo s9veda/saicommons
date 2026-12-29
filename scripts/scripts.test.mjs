@@ -182,8 +182,8 @@ test('web deployment builds first, forwards arguments, and stops on build failur
   assert.deepEqual(result.calls.map((call) => call.command), ['npm', 'npx']);
   assert.deepEqual(result.calls[1], {
     command: 'npx',
-    args: ['wrangler', 'deploy', '--config', 'src/web/wrangler.jsonc', '--dry-run'],
-    cwd: root,
+    args: ['cf', 'deploy', '--dry-run'],
+    cwd: join(root, 'src', 'web'),
   });
   const failure = runScript('deploy-web.sh', [], true);
   assert.notEqual(failure.status, 0);
@@ -194,8 +194,8 @@ test('API deployment uses the Worker config without uploading local secrets', ()
   const result = runScript('deploy-api.sh', ['--dry-run']);
   assert.equal(result.status, 0);
   assert.deepEqual(result.calls, [{
-    command: 'npx', args: ['wrangler', 'deploy', '--config', 'src/api/wrangler.jsonc', '--dry-run'],
-    cwd: root,
+    command: 'npx', args: ['cf', 'deploy', '--dry-run'],
+    cwd: join(root, 'src', 'api'),
   }]);
 });
 
@@ -205,6 +205,7 @@ test('local API launch loads development variables from env and forwards options
     mkdirSync(join(dir, 'scripts'));
     mkdirSync(join(dir, 'bin'));
     mkdirSync(join(dir, 'env'));
+    mkdirSync(join(dir, 'src', 'api'), { recursive: true });
     copyFileSync(join(root, 'scripts', 'launch-api.sh'), join(dir, 'scripts', 'launch-api.sh'));
     writeFileSync(join(dir, '.dev.vars'), 'EXAMPLE_SECRET=legacy\n');
     const log = join(dir, 'calls');
@@ -224,8 +225,8 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({ args: pr
     writeFileSync(join(dir, 'env', '.dev.vars'), 'EXAMPLE_SECRET=example\n');
     assert.equal(run().status, 0);
     assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')), {
-      args: ['wrangler', 'dev', '--config', 'src/api/wrangler.jsonc', '--env-file', join(dir, 'env', '.dev.vars'), '--port', '9999'],
-      cwd: realpathSync(dir),
+      args: ['cf', 'dev', '--', '--env-file', join(dir, 'env', '.dev.vars'), '--port', '9999'],
+      cwd: join(realpathSync(dir), 'src', 'api'),
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -321,6 +322,7 @@ test('API deployment attaches production variables as secrets without expanding 
     mkdirSync(join(dir, 'scripts'));
     mkdirSync(join(dir, 'bin'));
     mkdirSync(join(dir, 'env'));
+    mkdirSync(join(dir, 'src', 'api'), { recursive: true });
     copyFileSync(join(root, 'scripts', 'deploy-api.sh'), join(dir, 'scripts', 'deploy-api.sh'));
     writeFileSync(join(dir, '.prod.vars'), 'EXAMPLE_SECRET=legacy\n');
     const log = join(dir, 'calls');
@@ -342,13 +344,13 @@ fs.writeFileSync(process.env.MOCK_LOG, JSON.stringify({ args, secrets }));
 
     const dryRun = run(['--dry-run']);
     assert.equal(dryRun.status, 0);
-    assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')).args, ['wrangler', 'deploy', '--config', 'src/api/wrangler.jsonc', '--dry-run']);
+    assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')).args, ['cf', 'deploy', '--dry-run']);
 
     writeFileSync(join(dir, 'env', '.prod.vars'), 'EXAMPLE_SECRET="literal$VALUE"\nSECOND=value\n');
     const deployed = run(['--env', 'staging']);
     assert.equal(deployed.status, 0, deployed.stderr);
     const invocation = JSON.parse(readFileSync(log, 'utf8'));
-    assert.deepEqual(invocation.args, ['wrangler', 'deploy', '--config', 'src/api/wrangler.jsonc', '--secrets-file', '/dev/stdin', '--env', 'staging']);
+    assert.deepEqual(invocation.args, ['cf', 'deploy', '--secrets-file', '/dev/stdin', '--env', 'staging']);
     assert.deepEqual(invocation.secrets, { EXAMPLE_SECRET: 'literal$VALUE', SECOND: 'value' });
     assert.doesNotMatch(deployed.stdout + deployed.stderr, /literal\$VALUE/);
 
