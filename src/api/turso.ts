@@ -1,3 +1,5 @@
+import { invalidate } from './cache';
+
 export interface TursoEnv { TURSO_DATABASE_URL?: string; TURSO_AUTH_TOKEN?: string }
 
 export type SqlValue = string | number | null;
@@ -62,14 +64,21 @@ async function pipeline(env: TursoEnv, statements: { sql: string; args?: SqlValu
 
 /** Runs one statement through Turso's HTTP (Hrana) pipeline API. */
 export async function query(env: TursoEnv, sql: string, args: SqlValue[] = []): Promise<QueryResult> {
-  return (await pipeline(env, [{ sql, args }]))[0];
+  const run = async () => (await pipeline(env, [{ sql, args }]))[0];
+  if (/^\s*SELECT\b/i.test(sql)) return run();
+  // Also after a failure: the write may have reached the database.
+  try {
+    return await run();
+  } finally {
+    await invalidate(env.TURSO_DATABASE_URL ?? '');
+  }
 }
 
 /**
  * Runs statements atomically using a Hrana batch whose steps are conditional on the previous step's success,
  * with a ROLLBACK step that runs if the COMMIT did not succeed.
  */
-export async function transaction(env: TursoEnv, statements: { sql: string; args?: SqlValue[] }[]): Promise<void> {
+async function commit(env: TursoEnv, statements: { sql: string; args?: SqlValue[] }[]): Promise<void> {
   const steps: Record<string, unknown>[] = [{ stmt: { sql: 'BEGIN' } }];
   statements.forEach((statement, i) => steps.push({
     condition: { type: 'ok', step: i },
@@ -85,5 +94,13 @@ export async function transaction(env: TursoEnv, statements: { sql: string; args
   if (result?.type !== 'ok' || !result.response?.result?.step_results?.[commit] || result.response.result.step_errors?.[commit]) {
     const error = result?.response?.result?.step_errors?.find((item) => item);
     throw error ? statementError(error) : new Error('Turso transaction failed');
+  }
+}
+
+export async function transaction(env: TursoEnv, statements: { sql: string; args?: SqlValue[] }[]): Promise<void> {
+  try {
+    await commit(env, statements);
+  } finally {
+    await invalidate(env.TURSO_DATABASE_URL ?? '');
   }
 }

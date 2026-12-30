@@ -1,3 +1,4 @@
+import { cachedQuery } from './cache';
 import { query, transaction } from './turso';
 import { HttpError, json, normalizeEmail, readJson, type Ctx } from './common';
 import { USER_SELECT, assertCentersExist, managedUser, parseCenterList, parseProfile, publicUser, type UserRow } from './users';
@@ -217,14 +218,14 @@ export async function adminList(ctx: Ctx): Promise<Response> {
   const active = new URL(ctx.request.url).searchParams.get('include_deleted') === 'true' ? '1' : 'u.deleted_at IS NULL';
   const review = principal ? reviewManagerClause(principal) : { sql: '', args: [] };
   const { rows } = principal
-    ? await query(ctx.env, `${USER_SELECT} WHERE ${active} AND EXISTS (
+    ? await cachedQuery(ctx.env, `${USER_SELECT} WHERE ${active} AND EXISTS (
         SELECT 1 FROM users manager WHERE manager.id = ? AND manager.session_version = ?
           AND manager.email IS NOT NULL AND (manager.is_admin = 1 OR EXISTS (
             SELECT 1 FROM json_each(COALESCE(manager.editor_for, '[]')) allowed,
               json_each(COALESCE(u.associated_centers, '[]')) member WHERE allowed.value = member.value
           )) ${review.sql}
       ) ORDER BY u.email`, [principal.id, principal.sessionVersion, ...review.args])
-    : await query(ctx.env, `${USER_SELECT} WHERE ${active} ORDER BY u.email`);
+    : await cachedQuery(ctx.env, `${USER_SELECT} WHERE ${active} ORDER BY u.email`);
   if (principal && rows.length === 0) throw new HttpError(403, 'Management authorization changed');
   return json(200, { users: rows.map((row) => managedUser(row as unknown as UserRow)) });
 }

@@ -9,7 +9,7 @@ const ICONS = { system: SunMoon, light: Sun, dark: Moon };
 const LABELS = { system: 'themeSystem', light: 'themeLight', dark: 'themeDark' } as const;
 
 /** Header button that cycles system, light and dark. Matches `ProfileButton`. */
-export function ThemeToggle() {
+export function ThemeToggle({ color = '#426756' }: { color?: string }) {
   const { preference } = useAppearance();
   const t = useDrawerTranslation();
   const Icon = ICONS[preference];
@@ -22,7 +22,7 @@ export function ThemeToggle() {
       // Web shows this as the hover tooltip.
       {...({ title: label } as object)}
       onPress={() => setAppearancePreference(NEXT[preference])}
-      style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#426756', alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}
     >
       <Icon color="#FFFFFF" size={20} strokeWidth={1.8} />
     </Pressable>

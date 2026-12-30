@@ -296,7 +296,7 @@ secrets to the web Worker.
 
 ## App configuration
 
-The admin icon source is `src/web/assets/admin-icon-source.png`. Expo CNG generates the iOS and Android launcher resources from `src/app.json` during native prebuild and EAS builds; rebuild and reinstall the native apps after changing them.
+The app icon is `src/web/assets/saicommons.png`. Expo CNG generates the iOS and Android launcher resources from `src/app.json` during native prebuild and EAS builds; rebuild and reinstall the native apps after changing them.
 
 If Java is not on your path on macOS, Android Studio's bundled JDK can be used with `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` before running the Android command.
 

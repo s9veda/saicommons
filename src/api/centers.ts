@@ -1,3 +1,4 @@
+import { cachedQuery } from './cache';
 import { query } from './turso';
 import { HttpError, json, readJson, type Ctx } from './common';
 import { managerTransaction } from './manager-transaction';
@@ -57,12 +58,12 @@ async function nameTaken(ctx: Ctx, name: string, exceptId?: number): Promise<boo
 }
 
 export async function listCenters(ctx: Ctx): Promise<Response> {
-  const { rows } = await query(ctx.env, `${CENTER_SELECT} ORDER BY c.name COLLATE NOCASE`);
+  const { rows } = await cachedQuery(ctx.env, `${CENTER_SELECT} ORDER BY c.name COLLATE NOCASE`);
   return json(200, { centers: rows.map(publicCenter) });
 }
 
 export async function getCenter(ctx: Ctx): Promise<Response> {
-  const { rows } = await query(ctx.env, `${CENTER_SELECT} WHERE CAST(c.id AS INTEGER) = ?`, [parseId(ctx.params[0])]);
+  const { rows } = await cachedQuery(ctx.env, `${CENTER_SELECT} WHERE CAST(c.id AS INTEGER) = ?`, [parseId(ctx.params[0])]);
   if (rows.length === 0) throw new HttpError(404, 'Center not found');
   return json(200, { center: publicCenter(rows[0]) });
 }

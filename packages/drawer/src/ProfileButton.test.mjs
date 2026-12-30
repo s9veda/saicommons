@@ -41,5 +41,5 @@ test('signing in keeps the profile button size while adding the status dot', () 
 test('partial theme overrides retain default colors', () => {
   const button = exports.ProfileButton({ user: {}, onPress() {}, theme: { primary: '#123456' } });
   assert.equal(button.props.children[0].props.color, '#fff');
-  assert.equal(button.props.children[1].props.style.borderColor, '#123456');
+  assert.equal(Object.assign({}, ...button.props.children[1].props.style.filter(Boolean)).borderColor, '#123456');
 });

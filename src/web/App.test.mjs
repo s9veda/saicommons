@@ -30,6 +30,8 @@ const defaultLanguage = { locale: 'en', preference: 'system', setPreference: asy
 const dependencies = {
   react,
   'react/jsx-runtime': { jsx: element, jsxs: element },
+  '@expo-google-fonts/inter': { Inter_800ExtraBold: 'inter-800' },
+  'expo-font': { useFonts: () => [true, null] },
   'expo-status-bar': { StatusBar: 'StatusBar' },
   'lucide-react-native': { LucideProvider: 'LucideProvider' },
   'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Platform: { OS: 'web' }, ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
@@ -59,8 +61,7 @@ const dependencies = {
     ThemeRoot: 'ThemeRoot', ThemeToggle: 'ThemeToggle', useAppearance: () => ({ mode: 'light', preference: 'system' }),
     fg: (color) => color, bg: (color) => color,
   },
-  './assets/sai.webp': 'sai-image',
-  './assets/sai-values-logo-transparent.png': 'logo-image',
+  './assets/saicommons-header.png': 'app-icon',
 };
 const exports = {};
 const appEnv = {};

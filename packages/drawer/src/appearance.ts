@@ -71,8 +71,10 @@ const subscribe = (listener: () => void) => {
 };
 
 export function useAppearance(): { preference: AppearancePreference; mode: AppearanceMode } {
-  const current = useSyncExternalStore(subscribe, () => preference, () => preference);
-  const resolved = useSyncExternalStore(subscribe, () => mode, () => mode);
+  // The third argument is what a server-rendered page holds: it knows no saved choice. Hydration
+  // has to start from the same values, and React then redraws with the real ones.
+  const current = useSyncExternalStore(subscribe, () => preference, (): AppearancePreference => 'system');
+  const resolved = useSyncExternalStore(subscribe, () => mode, (): AppearanceMode => 'light');
   return { preference: current, mode: resolved };
 }
 

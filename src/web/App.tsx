@@ -1,3 +1,5 @@
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { LucideProvider } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,18 +29,24 @@ import { getDeviceLanguages, readLanguagePreference, writeLanguagePreference } f
 
 configureApi(apiConfig);
 
+const SLATE = '#708090';
+const SLATE_DEEP = '#586573';
+
 const appTheme = createTheme({
-  primary: colors.primary,
-  primaryLight: colors.primaryLight,
+  primary: SLATE,
+  primaryLight: '#E8EBEE',
   border: colors.border,
   muted: colors.muted,
   text: colors.text,
   danger: colors.danger,
   dangerLight: colors.dangerLight,
-  ok: colors.ok,
+  ok: SLATE,
   bg: colors.bg,
   surface: colors.surface,
-  accent: colors.accent,
+  accent: SLATE_DEEP,
+  addButton: SLATE_DEEP,
+  headingText: colors.white,
+  introText: colors.white,
   white: colors.white,
 });
 
@@ -63,6 +71,7 @@ export default function App() {
 }
 
 function AdminApp({ language }: { language: import('@saicommons/drawer').LanguageSettings }) {
+  useFonts({ Inter_800ExtraBold });
   // The screen reads colors while rendering, so it follows the mode itself.
   useAppearance();
   const insets = useSafeAreaInsets();
@@ -192,21 +201,16 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
     <ThemeRoot>
       <View style={{ flex: 1, backgroundColor: bg('#FFFFFF') }}>
         <StatusBar style="light" />
-        <View style={{ backgroundColor: bg(colors.primary), paddingTop: insets.top }}>
+        <View style={{ backgroundColor: SLATE, paddingTop: insets.top }}>
           {!booting && !restoreError && (
-            <View style={{ width: '100%', maxWidth: 960, minHeight: 48, alignSelf: 'center', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}>
-                <Image accessibilityLabel="Sri Sathya Sai Baba" source={require('./assets/sai.webp')} resizeMode="cover"
-                  style={{ width: 38, height: 38, borderRadius: 19, marginRight: 8 }} />
-                <Image accessibilityLabel="Sai values logo" source={require('./assets/sai-values-logo-transparent.png')} resizeMode="contain"
-                  style={{ width: 38, height: 38 }} />
-              </View>
-              <View pointerEvents="none" style={{ position: 'absolute', left: 110, right: 110, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-                <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: fg(colors.white), fontSize: 15, fontWeight: '600', textAlign: 'center' }}>Admin</Text>
+            <View style={{ width: '100%', maxWidth: 960, minHeight: 96, alignSelf: 'center', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Image source={require('./assets/saicommons-header.png')} style={{ width: 88, height: 88 }} />
+                <Text accessibilityRole="header" numberOfLines={2} style={{ flex: 1, color: fg(colors.white), fontSize: 18, fontFamily: 'Inter_800ExtraBold' }}>Sai Commons</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <ThemeToggle />
-                <ProfileButton user={me} onPress={() => setProfileOpen(true)} />
+                <ThemeToggle color={SLATE_DEEP} />
+                <ProfileButton user={me} theme={appTheme} color={SLATE_DEEP} dotColor={colors.white} onPress={() => setProfileOpen(true)} />
               </View>
             </View>
           )}

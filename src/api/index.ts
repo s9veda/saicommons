@@ -1,3 +1,4 @@
+import { cachedQuery } from './cache';
 import { IntegrityConflict, ManagementAuthorizationLost, query, transaction, type Row } from './turso';
 import {
   CLIENT_ID, HttpError, appendSsoCookies, bearerClaims, clearSsoCookies, equalHex, hmacHex, identifyClient,
@@ -381,8 +382,8 @@ async function sessionAuthResponse(
   return response;
 }
 
-async function resolveUserFromClaims(env: Env, client: string, claims: SessionClaims): Promise<UserRow | null> {
-  const { rows } = await query(env, `${USER_SELECT} WHERE u.id = ?`, [claims.sub]);
+async function resolveUserFromClaims(env: Env, client: string, claims: SessionClaims, read = query): Promise<UserRow | null> {
+  const { rows } = await read(env, `${USER_SELECT} WHERE u.id = ?`, [claims.sub]);
   const user = rows[0] as unknown as UserRow | undefined;
   if (!user || Number(user.session_version) !== claims.version || user.deleted_at || user.approval_status !== 'approved') return null;
   if (claims.authentication === 'review') {
@@ -409,12 +410,16 @@ function asCaller(handler: (ctx: Ctx, caller: Caller) => Promise<Response>) {
   };
 }
 
+/** The signed-in user is re-read this often elsewhere, so a removed or changed account is not trusted for long. */
+const SESSION_CACHE_SECONDS = 30;
+const sessionRead: typeof query = (env, sql, args) => cachedQuery(env, sql, args, SESSION_CACHE_SECONDS);
+
 async function session({ request, env, client }: Ctx): Promise<Response> {
   const bearer = await bearerClaims(request, env);
   const sso = bearer ? null : await ssoClaims(request, env);
   const claims = bearer ?? sso;
   if (!claims || (bearer && claims.client !== client)) throw new HttpError(401, 'Unauthorized');
-  const user = await resolveUserFromClaims(env, client, claims);
+  const user = await resolveUserFromClaims(env, client, claims, sessionRead);
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
   const { authentication } = claims;
@@ -437,16 +442,16 @@ async function directoryUsers({ request, env, client }: Ctx): Promise<Response> 
   const sso = bearer ? null : await ssoClaims(request, env);
   const claims = bearer ?? sso;
   if (!claims || (bearer && claims.client !== client)) throw new HttpError(401, 'Unauthorized');
-  const user = await resolveUserFromClaims(env, client, claims);
+  const user = await resolveUserFromClaims(env, client, claims, sessionRead);
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
   if (profile.is_admin) {
-    const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL ORDER BY u.name`);
+    const { rows } = await cachedQuery(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL ORDER BY u.name`);
     return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
   }
   if (profile.associated_centers.length === 0) return json(200, { users: [] });
   const placeholders = profile.associated_centers.map(() => '?').join(',');
-  const { rows } = await query(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL AND EXISTS (
+  const { rows } = await cachedQuery(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL AND EXISTS (
     SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) member WHERE member.value IN (${placeholders})
   ) ORDER BY u.name`, profile.associated_centers);
   return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });

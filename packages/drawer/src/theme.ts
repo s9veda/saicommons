@@ -23,6 +23,10 @@ export interface DrawerTheme {
   accent: string;
   /** White color */
   white: string;
+  /** Management screens: add button, header title and header description */
+  addButton: string;
+  headingText: string;
+  introText: string;
 }
 
 /** Default theme matching the current saicommons design */
@@ -39,6 +43,9 @@ export const defaultTheme: DrawerTheme = {
   surface: '#FFFFFF',
   accent: '#C17A38',
   white: '#FFFFFF',
+  addButton: '#426756',
+  headingText: '#E6C08B',
+  introText: '#C3D2C8',
 };
 
 /** Deep merge user theme with defaults */

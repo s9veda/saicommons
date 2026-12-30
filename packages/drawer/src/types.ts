@@ -120,6 +120,10 @@ export interface ProfileButtonProps {
   onPress: () => void;
   /** Optional theme override */
   theme?: Partial<DrawerTheme>;
+  /** Button background, for hosts whose header is not the default green */
+  color?: string;
+  /** Signed-in dot color */
+  dotColor?: string;
 }
 
 /** Props for the ProfileDrawer component */

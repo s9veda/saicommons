@@ -6,7 +6,7 @@ import { defaultTheme } from './theme';
 import { useDrawerTranslation } from './LanguageContext';
 import { fg, themed } from './appearance';
 
-export function ProfileButton({ user, onPress, theme }: ProfileButtonProps) {
+export function ProfileButton({ user, onPress, theme, color, dotColor }: ProfileButtonProps) {
   const resolvedTheme = { ...defaultTheme, ...theme };
   const t = useDrawerTranslation();
   
@@ -20,10 +20,11 @@ export function ProfileButton({ user, onPress, theme }: ProfileButtonProps) {
       accessibilityRole="button"
       accessibilityLabel={user ? t('openProfile') : t('signInOrProfile')}
       onPress={onPress}
-      style={styleObj.profileButton}
+      // A host's own colors are applied as given: themed() would dim them in dark mode.
+      style={[styleObj.profileButton, color ? { backgroundColor: color } : null]}
     >
       <CircleUserRound color={fg(resolvedTheme.white)} size={21} strokeWidth={1.8} />
-      {user && <View style={styleObj.onlineDot} />}
+      {user && <View style={[styleObj.onlineDot, dotColor ? { backgroundColor: dotColor } : null]} />}
     </Pressable>
   );
 }

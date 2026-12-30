@@ -71,6 +71,7 @@ function createHarness() {
   });
   const admin = loadModule('../src/api/admin.ts', {
     './turso': turso,
+    './cache': { cachedQuery: turso.query },
     './common': common,
     './users': users,
     './name-key.mjs': { nameKey },
