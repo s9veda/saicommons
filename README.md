@@ -19,9 +19,9 @@ Administrator accounts cannot be deleted; another administrator must remove
 their access first.
 
 Permanent deletion (administrators only) first calls `/account-cleanup` on
-`saibhajanstudio-api` and `saimantrajapam-api` through the service bindings in
+`saibhajanstudio-api`, `saimantrajapam-api` and `saievents-api` through the service bindings in
 `src/api/cloudflare.config.ts`. Set the same long random `ACCOUNT_CLEANUP_SECRET` for
-all three Workers, and deploy the two app APIs before this one. If an app cannot
+all four Workers, and deploy the three app APIs before this one. If an app cannot
 be cleaned, the account is not erased. Locally, permanent deletion needs the
 sibling APIs running under `cf dev`, or remove the `services` block.
 

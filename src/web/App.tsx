@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { LucideProvider } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api, apiConfig, loadToken, logout, readSsoPresenceMarker, setToken, subscribeSsoSync, type User } from './src/api';
 import {
@@ -50,6 +50,27 @@ const appTheme = createTheme({
   white: colors.white,
 });
 
+/** The other Sai apps' web versions. Their names are not translated. */
+const SAI_APPS = [
+  { name: 'Sai Bhajan Studio', url: 'https://saibhajanstudio.s9veda.org', icon: require('./assets/saibhajanstudio-header.png') },
+  { name: 'Sai Mantra Japam', url: 'https://saimantrajapam.s9veda.org', icon: require('./assets/saimantrajapam-header.png') },
+  { name: 'Sai Events', url: 'https://saievents.s9veda.org', icon: require('./assets/saievents-header.png') },
+];
+
+function AppLinks() {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 24 }}>
+      {SAI_APPS.map((app) => (
+        <Pressable key={app.url} accessibilityRole="link" accessibilityLabel={app.name} onPress={() => void Linking.openURL(app.url)}
+          style={({ pressed }) => ({ width: 96, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}>
+          <Image source={app.icon} style={{ width: 88, height: 88 }} />
+          <Text style={{ color: fg(colors.text), fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{app.name}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export default function App() {
   const { loadError, ...language } = useLanguagePreference(getDeviceLanguages, readLanguagePreference, writeLanguagePreference);
   const t = createTranslator(language.locale);
@@ -72,6 +93,7 @@ export default function App() {
 
 function AdminApp({ language }: { language: import('@saicommons/drawer').LanguageSettings }) {
   useFonts({ Inter_800ExtraBold });
+  const scrollRef = useRef<ScrollViewInstance>(null);
   // The screen reads colors while rendering, so it follows the mode itself.
   useAppearance();
   const insets = useSafeAreaInsets();
@@ -185,14 +207,13 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
         <Text style={{ color: fg(colors.muted), marginBottom: 16 }}>{t('signedOutDescription')}</Text>
         <View style={{ alignSelf: 'flex-start' }}><Button title={t('signIn')} onPress={() => setProfileOpen(true)} /></View>
+        <AppLinks />
       </View>
     );
   } else {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-        <Text accessibilityRole="header" style={{ color: fg(colors.text), fontSize: 24, fontWeight: '700', textAlign: 'center' }}>
-          {t('welcome')}
-        </Text>
+        <AppLinks />
       </View>
     );
   }
@@ -203,11 +224,12 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
         <StatusBar style="light" />
         <View style={{ backgroundColor: SLATE, paddingTop: insets.top }}>
           {!booting && !restoreError && (
-            <View style={{ width: '100%', maxWidth: 960, minHeight: 96, alignSelf: 'center', paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: '100%', minHeight: 96, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Pressable accessibilityRole="link" accessibilityLabel="Sai Commons" onPress={() => scrollRef.current?.scrollTo({ y: 0 })}
+                style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Image source={require('./assets/saicommons-header.png')} style={{ width: 88, height: 88 }} />
                 <Text accessibilityRole="header" numberOfLines={2} style={{ flex: 1, color: fg(colors.white), fontSize: 18, fontFamily: 'Inter_800ExtraBold' }}>Sai Commons</Text>
-              </View>
+              </Pressable>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <ThemeToggle color={SLATE_DEEP} />
                 <ProfileButton user={me} theme={appTheme} color={SLATE_DEEP} dotColor={colors.white} onPress={() => setProfileOpen(true)} />
@@ -215,7 +237,7 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
             </View>
           )}
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}>
           {content}
           {Platform.OS === 'web' && (
             <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>

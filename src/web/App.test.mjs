@@ -12,6 +12,7 @@ const element = (type, props) => ({ type, props });
 const user = { id: '1', name: 'Test Admin', is_admin: true };
 let savedUser;
 let savedToken;
+let openedUrl;
 class ApiError extends Error { constructor(status) { super('error'); this.status = status; } }
 const react = {
   createElement: (type, props, children) => element(type, { ...props, children }),
@@ -21,7 +22,6 @@ const react = {
   useEffect: () => {},
 };
 const translations = {
-  welcome: 'Welcome to the Admin app. You are signed in.',
   signedOutDescription: 'Sign in to access your account.',
   registrationDescription: 'Sign up to request approval. You can sign in once your account is approved.',
   privacy: 'Privacy policy',
@@ -34,7 +34,7 @@ const dependencies = {
   'expo-font': { useFonts: () => [true, null] },
   'expo-status-bar': { StatusBar: 'StatusBar' },
   'lucide-react-native': { LucideProvider: 'LucideProvider' },
-  'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Platform: { OS: 'web' }, ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
+  'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Linking: { openURL: async (url) => { openedUrl = url; } }, Platform: { OS: 'web' }, Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
   'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   './src/api': {
     ApiError,
@@ -62,6 +62,9 @@ const dependencies = {
     fg: (color) => color, bg: (color) => color,
   },
   './assets/saicommons-header.png': 'app-icon',
+  './assets/saibhajanstudio-header.png': 'bhajan-icon',
+  './assets/saimantrajapam-header.png': 'mantra-icon',
+  './assets/saievents-header.png': 'events-icon',
 };
 const exports = {};
 const appEnv = {};
@@ -76,11 +79,14 @@ function walk(node) {
   return [node, ...walk(node.props?.children)];
 }
 
-test('signed-in home shows status and keeps management in the profile drawer', () => {
+test('signed-in home links to the other apps and keeps management in the profile drawer', () => {
   const tree = walk(exports.AdminApp({ language: defaultLanguage }));
-  const welcome = tree.find((node) => node?.props?.children === 'Welcome to the Admin app. You are signed in.');
-  assert.equal(welcome.props.accessibilityRole, 'header');
-  assert.equal(welcome.props.style.textAlign, 'center');
+  assert.ok(!tree.includes('Welcome to the Admin app. You are signed in.'));
+  const links = walk(tree.find((node) => node?.type?.name === 'AppLinks').type());
+  const apps = links.filter((node) => node?.props?.accessibilityRole === 'link');
+  assert.deepEqual(apps.map((node) => node.props.accessibilityLabel), ['Sai Bhajan Studio', 'Sai Mantra Japam', 'Sai Events']);
+  apps[2].props.onPress();
+  assert.equal(openedUrl, 'https://saievents.s9veda.org');
   assert.equal(tree.some((node) => node?.props?.accessibilityRole === 'tablist'), false);
   const drawer = tree.find((node) => node?.type === 'ProfileDrawer');
   assert.equal(drawer.props.enableManagement, true);

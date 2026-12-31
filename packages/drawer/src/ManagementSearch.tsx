@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, TextInput } from 'react-native';
-import { Search } from 'lucide-react-native';
+import { Pressable, View, TextInput } from 'react-native';
+import { Search, X } from 'lucide-react-native';
 import { createStyles } from './ui';
 import { useDrawerTheme } from './Context';
 import { fg } from './appearance';
+import { useDrawerTranslation } from './LanguageContext';
 
 export interface ManagementSearchProps {
   label: string;
@@ -12,6 +13,7 @@ export interface ManagementSearchProps {
 }
 
 export function ManagementSearch({ label, value, onChangeText }: ManagementSearchProps) {
+  const t = useDrawerTranslation();
   const theme = useDrawerTheme();
   const styles = createStyles(theme);
   
@@ -28,6 +30,11 @@ export function ManagementSearch({ label, value, onChangeText }: ManagementSearc
         returnKeyType="search"
         style={styles.searchInput}
       />
+      {value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('clearSelection')} hitSlop={10} onPress={() => onChangeText('')}>
+          <X color={fg(theme.muted)} size={16} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

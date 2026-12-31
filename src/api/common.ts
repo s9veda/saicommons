@@ -21,6 +21,7 @@ export interface Env extends TursoEnv {
   ACCOUNT_CLEANUP_SECRET?: string;
   BHAJAN_STUDIO_API?: AppBinding;
   MANTRA_JAPAM_API?: AppBinding;
+  SAIEVENTS_API?: AppBinding;
 }
 export interface AppBinding {
   fetch(url: string, init?: RequestInit): Promise<Response>;

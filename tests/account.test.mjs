@@ -154,8 +154,8 @@ test('permanent deletion removes app data first and scrubs the email', async () 
   assert.equal(has('leaving'), true);
 
   calls.length = 0;
-  assert.equal((await purge({ ...bound, MANTRA_JAPAM_API: app('japam', 200) })).status, 200);
-  assert.deepEqual(calls.map((c) => c.name), ['bhajan', 'japam']);
+  assert.equal((await purge({ ...bound, MANTRA_JAPAM_API: app('japam', 200), SAIEVENTS_API: app('events', 200) })).status, 200);
+  assert.deepEqual(calls.map((c) => c.name), ['bhajan', 'japam', 'events']);
   assert.deepEqual(calls[0], { name: 'bhajan', url: 'https://internal/account-cleanup', secret: 's', body: { user_id: 'leaving', email: 'leaving@example.org' }, exists: true });
   assert.equal(has('leaving'), false);
   assert.equal(db.prepare("SELECT created_by FROM users WHERE id = 'staying'").get().created_by, null);
