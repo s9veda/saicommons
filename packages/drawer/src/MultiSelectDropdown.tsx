@@ -30,6 +30,8 @@ export interface MultiSelectDropdownProps<T = string> {
   selected: Set<T>;
   /** Callback when selection changes */
   onChange: (selected: Set<T>) => void;
+  /** Allow one choice: picking closes the dialog, picking it again clears it */
+  single?: boolean;
   /** Whether the dropdown is disabled */
   disabled?: boolean;
   /** Title shown in the modal header */
@@ -285,6 +287,7 @@ export function MultiSelectDropdown<T = string>({
   selected,
   onChange,
   disabled = false,
+  single = false,
   title,
   hint,
   placeholder,
@@ -350,6 +353,11 @@ export function MultiSelectDropdown<T = string>({
   };
 
   const toggle = (id: T) => {
+    if (single) {
+      onChange(new Set(selected.has(id) ? [] : [id]));
+      closeModal();
+      return;
+    }
     const next = new Set(selected);
     if (next.has(id)) {
       next.delete(id);

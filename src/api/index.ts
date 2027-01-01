@@ -10,6 +10,7 @@ import { adminCreate, adminDelete, adminDeleteById, adminImport, adminList, admi
 import { createCenter, deleteCenter, getCenter, listCenters, updateCenter } from './centers';
 import { deleteFeedback, listFeedback, submitFeedback, updateFeedback } from './feedback';
 import { nameKey } from './name-key.mjs';
+import { hasScopeRole, listPlaces, centersInside } from './places';
 import { deleteAccount, type Caller } from './account';
 
 const GENERIC_OTP = { ok: true, message: 'If the request is valid, a code has been sent to the email address.' };
@@ -423,7 +424,7 @@ async function session({ request, env, client }: Ctx): Promise<Response> {
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
   const { authentication } = claims;
-  if ((profile.is_admin || profile.editor_for.length > 0) && authentication !== 'otp' && authentication !== 'review') {
+  if ((profile.is_admin || profile.editor_for.length > 0 || hasScopeRole(profile)) && authentication !== 'otp' && authentication !== 'review') {
     throw new HttpError(401, 'Sign in with email to use privileged access');
   }
   const verifiedEmail = authentication === 'otp' && claims.verifiedEmail === profile.email ? profile.email : null;
@@ -445,16 +446,28 @@ async function directoryUsers({ request, env, client }: Ctx): Promise<Response> 
   const user = await resolveUserFromClaims(env, client, claims, sessionRead);
   if (!user) throw new HttpError(401, 'Unauthorized');
   const profile = publicUser(user);
+  // `scope=area` is for apps where the caller organizes: it adds the centers inside their regions, countries and
+  // zones, and gives the email of those they organize for. Emails need a proven email, as management does.
+  const organizing = new URL(request.url).searchParams.get('scope') === 'area';
+  const inside = organizing && hasScopeRole(profile) ? await centersInside(env, profile) : [];
+  const proven = claims.authentication === 'otp' || claims.authentication === 'review';
+  const organized = organizing && proven ? new Set([...profile.editor_for, ...inside]) : new Set<number>();
+  const entry = (row: UserRow) => {
+    const member = directoryUser(row);
+    const mayEmail = organizing && proven && (profile.is_admin || member.associated_centers.some((id) => organized.has(id)));
+    return mayEmail ? { ...member, email: row.email } : member;
+  };
   if (profile.is_admin) {
     const { rows } = await cachedQuery(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL ORDER BY u.name`);
-    return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
+    return json(200, { users: rows.map((row) => entry(row as unknown as UserRow)) });
   }
-  if (profile.associated_centers.length === 0) return json(200, { users: [] });
-  const placeholders = profile.associated_centers.map(() => '?').join(',');
+  const centers = [...new Set([...profile.associated_centers, ...inside])];
+  if (centers.length === 0) return json(200, { users: [] });
+  // One JSON parameter: a zone can hold more centers than a statement takes parameters.
   const { rows } = await cachedQuery(env, `${USER_SELECT} WHERE u.approval_status = 'approved' AND u.deleted_at IS NULL AND EXISTS (
-    SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) member WHERE member.value IN (${placeholders})
-  ) ORDER BY u.name`, profile.associated_centers);
-  return json(200, { users: rows.map((row) => directoryUser(row as unknown as UserRow)) });
+    SELECT 1 FROM json_each(COALESCE(u.associated_centers, '[]')) member WHERE member.value IN (SELECT value FROM json_each(?))
+  ) ORDER BY u.name`, [JSON.stringify(centers)]);
+  return json(200, { users: rows.map((row) => entry(row as unknown as UserRow)) });
 }
 
 async function logout({ request }: Ctx): Promise<Response> {
@@ -476,6 +489,7 @@ const ROUTES: Route[] = [
   { method: 'DELETE', pattern: /^\/v1\/account$/, auth: 'client', handler: asCaller(deleteAccount) },
   { method: 'GET', pattern: /^\/v1\/centers$/, auth: 'client', handler: listCenters },
   { method: 'GET', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'client', handler: getCenter },
+  { method: 'GET', pattern: /^\/v1\/places$/, auth: 'client', handler: listPlaces },
   { method: 'GET', pattern: /^\/v1\/directory\/users$/, auth: 'client', handler: directoryUsers },
   { method: 'POST', pattern: /^\/v1\/centers$/, auth: 'admin', handler: createCenter },
   { method: 'PUT', pattern: /^\/v1\/centers\/([^/]+)$/, auth: 'admin', handler: updateCenter },

@@ -54,7 +54,7 @@ const appTheme = createTheme({
 const SAI_APPS = [
   { name: 'Sai Bhajan Studio', url: 'https://saibhajanstudio.s9veda.org', icon: require('./assets/saibhajanstudio-header.png') },
   { name: 'Sai Mantra Japam', url: 'https://saimantrajapam.s9veda.org', icon: require('./assets/saimantrajapam-header.png') },
-  { name: 'Sai Events', url: 'https://saievents.s9veda.org', icon: require('./assets/saievents-header.png') },
+  { name: 'Sai Calendar', url: 'https://saicalendar.s9veda.org', icon: require('./assets/saicalendar-header.png') },
 ];
 
 function AppLinks() {
@@ -232,7 +232,7 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
               </Pressable>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <ThemeToggle color={SLATE_DEEP} />
-                <ProfileButton user={me} theme={appTheme} color={SLATE_DEEP} dotColor={colors.white} onPress={() => setProfileOpen(true)} />
+                <ProfileButton user={me} theme={appTheme} color={SLATE_DEEP} onPress={() => setProfileOpen(true)} />
               </View>
             </View>
           )}

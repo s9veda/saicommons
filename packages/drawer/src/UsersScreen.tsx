@@ -8,6 +8,8 @@ import { useDrawerTranslation } from './LanguageContext';
 import { createTranslator, type Translate, type TranslationKey } from './translations';
 import { UserMergeModal } from './UserMergeModal';
 import { bg, fg, line } from './appearance';
+import { countryLabel, placesOfCenters, regionLabel, zoneLabel } from './places';
+import { usePlaces } from './usePlaces';
 
 const ROLES = ['all', 'admin', 'editor', 'viewer'] as const;
 const ROLE_KEYS = { all: 'allRoles', admin: 'roleAdmin', editor: 'roleEditor', viewer: 'viewer' } as const;
@@ -35,6 +37,7 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
   const [deletedOnly, setDeletedOnly] = useState(false);
   const [error, setError] = useState('');
   const [mergeMode, setMergeMode] = useState(false);
+  const { places } = usePlaces();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [showMergeModal, setShowMergeModal] = useState(false);
   const deletedCount = users.filter((user) => user.deleted_at).length;
@@ -262,6 +265,11 @@ export function UsersScreen({ users, centers, me, reload, onMergeUsers }: {
                       <Text numberOfLines={1} style={[managementStyles.rowMeta, { marginTop: 0 }]}>· {roleText}</Text>
                     </View>
                   )}
+                  {places && [
+                    ...(user.region_editor_for ?? []).map((id) => `${t('regionEditor')}: ${regionLabel(places, id)}`),
+                    ...(user.country_editor_for ?? []).map((id) => `${t('countryEditor')}: ${countryLabel(places, id)}`),
+                    ...(user.zone_editor_for ?? []).map((id) => `${t('zoneEditor')}: ${zoneLabel(places, id)}`),
+                  ].map((line) => <Text key={line} style={managementStyles.rowMeta}>{line}</Text>)}
                 </View>
               </View>
               {!mergeMode && canEditUser(user, me) && user.deleted_at && <RowActions name={user.name} onRestore={() => void restore(user)}
@@ -331,9 +339,14 @@ function isUnapproved(user: User): boolean {
   return user.approval_status === 'pending' || user.approval_status === 'rejected';
 }
 
+function hasScopeRole(user: User): boolean {
+  return [user.region_editor_for, user.country_editor_for, user.zone_editor_for].some((ids) => ids?.length);
+}
+
 export function canEditUser(user: User, me: User): boolean {
   return me.is_admin || (
     !user.is_admin &&
+    !hasScopeRole(user) &&
     user.associated_centers.length > 0 &&
     user.associated_centers.every((centerId) => me.editor_for.includes(centerId))
   );
@@ -381,6 +394,17 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
   const [editor, setEditor] = useState<Set<number>>(new Set(user?.editor_for ?? []));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { places, failed } = usePlaces();
+  const [regions, setRegions] = useState<Set<number>>(new Set(user?.region_editor_for ?? []));
+  const [countries, setCountries] = useState<Set<number>>(new Set(user?.country_editor_for ?? []));
+  const [zones, setZones] = useState<Set<number>>(new Set(user?.zone_editor_for ?? []));
+  // Only the areas this user's centers are in can be chosen.
+  const within = places ? placesOfCenters(places, centers.filter((c) => member.has(c.id) || editor.has(c.id))) : null;
+  const scopes = places && within ? [
+    { key: 'regionEditorFor' as const, ids: within.regions, label: regionLabel, selected: regions, onChange: setRegions, field: 'region_editor_for' as const },
+    { key: 'countryEditorFor' as const, ids: within.countries, label: countryLabel, selected: countries, onChange: setCountries, field: 'country_editor_for' as const },
+    { key: 'zoneEditorFor' as const, ids: within.zones, label: zoneLabel, selected: zones, onChange: setZones, field: 'zone_editor_for' as const },
+  ] : [];
   const emailChanged = !!user && email.trim() !== (user.email ?? '');
 
   // Convert centers to MultiSelectOption format
@@ -399,6 +423,14 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
       setError(validationError);
       return;
     }
+    // Left out unless an administrator could see the choices; the server then keeps what still applies.
+    const roles = me.is_admin && !isAdmin
+      ? Object.fromEntries(scopes.map((scope) => [scope.field, [...scope.selected].filter((id) => scope.ids.includes(id))]))
+      : {};
+    if (!email.trim() && Object.values(roles).some((ids) => ids.length > 0)) {
+      setError(t('adminEmailRequired'));
+      return;
+    }
     if (!me.is_admin && isAdmin) {
       setError(t('editorsCannotAssignAdmin'));
       return;
@@ -409,7 +441,7 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
       await api.saveUser(user?.id ?? null, {
         email: email.trim() || null,
         ...(user ? { revoke_sessions: emailChanged && revokeSessions } : {}),
-        name: name.trim(), gender, is_admin: isAdmin, associated_centers: [...member], editor_for: [...editor],
+        name: name.trim(), gender, is_admin: isAdmin, associated_centers: [...member], editor_for: [...editor], ...roles,
       });
       await onSaved();
     } catch (e) {
@@ -454,6 +486,22 @@ function UserForm({ user, centers, me, onClose, onSaved }: {
         placeholder={t('noCentersSelected')}
         hint={t('centersHint')}
       />
+      {me.is_admin && !isAdmin && failed && <ErrorText message={t('placesError')} />}
+      {me.is_admin && !isAdmin && scopes.map((scope) => (
+        <React.Fragment key={scope.key}>
+          <Text style={managementStyles.formLabel}>{t(scope.key)}</Text>
+          <MultiSelectDropdown<number>
+            options={scope.ids.map((id) => ({ id, label: scope.label(places!, id) }))}
+            selected={new Set([...scope.selected].filter((id) => scope.ids.includes(id)))}
+            onChange={scope.onChange}
+            disabled={busy || scope.ids.length === 0}
+            title={t(scope.key)}
+            accessibilityLabel={t(scope.key)}
+            placeholder={t('noOptionsSelected')}
+            hint={t('placesHint')}
+          />
+        </React.Fragment>
+      ))}
       {centers.length === 0 && <Text style={{ color: fg(colors.muted) }}>{t('noCentersYet')}</Text>}
       <ErrorText message={error} />
       <View style={{ gap: 8, marginTop: 12 }}>

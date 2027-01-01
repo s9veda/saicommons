@@ -2,10 +2,11 @@ import { cachedQuery } from './cache';
 import { query } from './turso';
 import { HttpError, json, readJson, type Ctx } from './common';
 import { managerTransaction } from './manager-transaction';
+import { SCOPE_FIELDS, parsePlace, pruneScopeRolesSql } from './places';
 
 const COLOR = /^#[0-9A-Fa-f]{6}$/;
 
-const CENTER_SELECT = `SELECT c.id, c.name, c.badge_text_color, c.created_by, c.updated_by, c.created_at, c.updated_at,
+const CENTER_SELECT = `SELECT c.id, c.name, c.badge_text_color, c.created_by, c.updated_by, c.created_at, c.updated_at, c.country_id, c.region_id,
   (SELECT json_group_array(id) FROM (SELECT u.id FROM users u WHERE u.deleted_at IS NULL AND EXISTS
     (SELECT 1 FROM json_each(COALESCE(u.editor_for, '[]')) WHERE value = CAST(c.id AS INTEGER)) ORDER BY u.id)) AS editor_ids,
   (SELECT COUNT(*) FROM users u WHERE u.deleted_at IS NULL AND EXISTS
@@ -18,6 +19,7 @@ function publicCenter(row: Record<string, unknown>) {
   return {
     id: Number(row.id), name: row.name, badge_text_color: row.badge_text_color,
     editor_ids: editorIds, member_count: Number(row.member_count),
+    country_id: row.country_id == null ? null : Number(row.country_id), region_id: row.region_id == null ? null : Number(row.region_id),
     created_by: row.created_by, updated_by: row.updated_by, created_at: row.created_at, updated_at: row.updated_at,
   };
 }
@@ -28,7 +30,8 @@ function parseId(value: string): number {
   return id;
 }
 
-interface CenterInput { name: string; color: string; editorIds: string[] | undefined }
+// `place` is absent when the caller sends neither field, so apps that do not know about places leave them alone.
+interface CenterInput { name: string; color: string; editorIds: string[] | undefined; place: Awaited<ReturnType<typeof parsePlace>> | undefined }
 async function parseCenter(payload: Record<string, unknown>, ctx: Ctx): Promise<CenterInput> {
   const name = typeof payload.name === 'string' ? payload.name.trim() : '';
   if (!name || name.length > 255) throw new HttpError(400, 'Center name is required');
@@ -49,7 +52,8 @@ async function parseCenter(payload: Record<string, unknown>, ctx: Ctx): Promise<
       }
     }
   }
-  return { name, color, editorIds };
+  const place = payload.country_id === undefined && payload.region_id === undefined ? undefined : await parsePlace(ctx.env, payload);
+  return { name, color, editorIds, place };
 }
 
 async function nameTaken(ctx: Ctx, name: string, exceptId?: number): Promise<boolean> {
@@ -74,9 +78,9 @@ export async function createCenter(ctx: Ctx): Promise<Response> {
   const now = new Date().toISOString();
   await managerTransaction(ctx, [
     {
-      sql: `INSERT INTO centers (id, name, badge_text_color, created_by, updated_by, created_at, updated_at)
-        SELECT CAST(COALESCE(MAX(CAST(id AS INTEGER)), 0) + 1 AS TEXT), ?, ?, ?, ?, ?, ? FROM centers`,
-      args: [input.name, input.color, ctx.actor, ctx.actor, now, now],
+      sql: `INSERT INTO centers (id, name, badge_text_color, created_by, updated_by, created_at, updated_at, country_id, region_id)
+        SELECT CAST(COALESCE(MAX(CAST(id AS INTEGER)), 0) + 1 AS TEXT), ?, ?, ?, ?, ?, ?, ?, ? FROM centers`,
+      args: [input.name, input.color, ctx.actor, ctx.actor, now, now, input.place?.countryId ?? null, input.place?.regionId ?? null],
     },
     ...(input.editorIds ?? []).map((userId) => ({
       sql: `UPDATE users SET
@@ -96,10 +100,22 @@ export async function updateCenter(ctx: Ctx): Promise<Response> {
   const existing = await query(ctx.env, 'SELECT id FROM centers WHERE CAST(id AS INTEGER) = ?', [id]);
   if (existing.rows.length === 0) throw new HttpError(404, 'Center not found');
   if (await nameTaken(ctx, input.name, id)) throw new HttpError(409, 'A center with this name already exists');
-  const statements = [{
+  const statements: Parameters<typeof managerTransaction>[1] = [{
     sql: 'UPDATE centers SET name = ?, badge_text_color = ?, updated_by = ?, updated_at = ? WHERE CAST(id AS INTEGER) = ?',
     args: [input.name, input.color, ctx.actor, new Date().toISOString(), id],
   }];
+  if (input.place) {
+    statements.push({
+      sql: 'UPDATE centers SET country_id = ?, region_id = ? WHERE CAST(id AS INTEGER) = ?',
+      args: [input.place.countryId, input.place.regionId, id],
+    }, {
+      // Members who held a role for where the center used to be lose it.
+      sql: `UPDATE users SET ${pruneScopeRolesSql('users', 'users.associated_centers')}
+        WHERE EXISTS (SELECT 1 FROM json_each(COALESCE(users.associated_centers, '[]')) WHERE value = ?)
+          AND (${SCOPE_FIELDS.map((field) => `json_array_length(users.${field}) > 0`).join(' OR ')})`,
+      args: [id],
+    });
+  }
   if (input.editorIds) {
     // Removed editors stay associated with the center as viewers.
     statements.push({

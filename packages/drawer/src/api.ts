@@ -10,6 +10,14 @@ export interface Center {
   badge_text_color: string;
   editor_ids: string[];
   member_count: number;
+  country_id?: number | null;
+  region_id?: number | null;
+}
+
+export interface Places {
+  zones: { id: number; name: string }[];
+  countries: { id: number; zone_id: number; name: string }[];
+  regions: { id: number; country_id: number; name: string; covers: string }[];
 }
 
 export interface UserInput {
@@ -20,6 +28,9 @@ export interface UserInput {
   is_admin: boolean;
   associated_centers: number[];
   editor_for: number[];
+  region_editor_for?: number[];
+  country_editor_for?: number[];
+  zone_editor_for?: number[];
 }
 
 export type FeedbackCategory = 'bug' | 'feature' | 'improvement' | 'question' | 'other';
@@ -544,7 +555,8 @@ export const api = {
   getSession,
   logout,
   centers: () => request<{ centers: Center[] }>('/v1/centers').then((result) => result.centers),
-  saveCenter: (id: number | null, input: { name: string; badge_text_color: string; editor_ids: string[] }) =>
+  places: () => request<Places>('/v1/places'),
+  saveCenter: (id: number | null, input: { name: string; badge_text_color: string; editor_ids: string[]; country_id?: number | null; region_id?: number | null }) =>
     request<{ center: Center }>(id === null ? '/v1/centers' : `/v1/centers/${id}`, id === null ? 'POST' : 'PUT', input),
   deleteCenter: (id: number) => request(`/v1/centers/${id}`, 'DELETE'),
   users: () => request<{ users: User[] }>('/v1/admin/users?include_deleted=true').then((result) => result.users),

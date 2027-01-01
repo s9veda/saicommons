@@ -9,7 +9,13 @@ const element = (type, props) => ({ type, props });
 const user = { id: '1', name: 'Test', email: 'test@example.test', is_admin: false, editor_for: [1], associated_centers: [1] };
 
 function load(path, dependencies) {
-  dependencies = { ...languageMocks, ...dependencies };
+  dependencies = {
+    ...languageMocks,
+    // Screens look up countries and regions; none are loaded unless a test says so.
+    './usePlaces': { usePlaces: () => ({ places: null, failed: false }) },
+    './places': { countryLabel: () => '', placeLabel: () => '', placesOfCenters: () => null, regionLabel: () => '', zoneLabel: () => '' },
+    ...dependencies,
+  };
   const source = readFileSync(new URL(path, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

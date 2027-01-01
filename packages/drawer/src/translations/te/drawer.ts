@@ -134,6 +134,16 @@ const te: { [K in keyof typeof en]: string } = {
   themeSystem: 'థీమ్: పరికరం ప్రకారం',
   themeLight: 'థీమ్: లైట్',
   themeDark: 'థీమ్: డార్క్',
+  country: 'దేశం',
+  region: 'ప్రాంతం',
+  placesError: 'దేశాలు, ప్రాంతాలను లోడ్ చేయలేకపోయాం.',
+  placesHint: 'ఈ వినియోగదారు కేంద్రాలు ఉన్న ప్రాంతాలు మాత్రమే చూపబడతాయి.',
+  regionEditorFor: 'ప్రాంత సంపాదకుడు',
+  countryEditorFor: 'దేశ సంపాదకుడు',
+  zoneEditorFor: 'జోన్ సంపాదకుడు',
+  regionEditor: 'ప్రాంత సంపాదకుడు',
+  countryEditor: 'దేశ సంపాదకుడు',
+  zoneEditor: 'జోన్ సంపాదకుడు',
 };
 
 export default te;

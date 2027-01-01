@@ -17,7 +17,7 @@ async function assertDeletable(ctx: Ctx, { user, claims }: Caller): Promise<void
 }
 
 /** Sibling apps that keep records about Sai Commons users, reached over service bindings. */
-const APP_BINDINGS = ['BHAJAN_STUDIO_API', 'MANTRA_JAPAM_API', 'SAIEVENTS_API'] as const;
+const APP_BINDINGS = ['BHAJAN_STUDIO_API', 'MANTRA_JAPAM_API', 'SAICALENDAR_API'] as const;
 
 /**
  * Asks every sibling app to remove the user's data. Each cleanup is idempotent, and any

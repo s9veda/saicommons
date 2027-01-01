@@ -251,7 +251,7 @@ assert.equal(rejectedLogin.status, 403);
 assert.match((await rejectedLogin.json()).error, /not approved/);
 db.prepare("UPDATE users SET approval_status = 'approved' WHERE email = 'sai@example.org'").run();
 const { user, token } = await signIn('sai@example.org');
-assert.deepEqual({ ...user, id: undefined }, { id: undefined, email: 'sai@example.org', name: 'Sai', gender: null, associated_centers: [c1.id], is_admin: false, editor_for: [], role: 'viewer', approval_status: 'approved' });
+assert.deepEqual({ ...user, id: undefined }, { id: undefined, email: 'sai@example.org', name: 'Sai', gender: null, associated_centers: [c1.id], is_admin: false, editor_for: [], role: 'viewer', approval_status: 'approved', region_editor_for: [], country_editor_for: [], zone_editor_for: [] });
 assert.equal((await call('/v1/verify-otp', { body: { email: 'sai@example.org', otp_code: code } })).status, 400, 'code is single use');
 
 // Session, and that a non-admin token cannot manage centers
@@ -542,7 +542,7 @@ assert.equal((await admin('/v1/centers', { body: { name: 'No email editor', edit
 const created = await admin('/v1/admin/users', { body: { email: 'New@Example.org', name: 'New', gender: 'girl', associated_centers: [c1.id], editor_for: [c2.id] } });
 assert.equal(created.status, 201);
 const nu = (await created.json()).user;
-assert.deepEqual({ ...nu, id: undefined }, { id: undefined, email: 'new@example.org', name: 'New', gender: 'Girl', associated_centers: [c1.id, c2.id], is_admin: false, editor_for: [c2.id], role: 'editor', approval_status: 'approved' });
+assert.deepEqual({ ...nu, id: undefined }, { id: undefined, email: 'new@example.org', name: 'New', gender: 'Girl', associated_centers: [c1.id, c2.id], is_admin: false, editor_for: [c2.id], role: 'editor', approval_status: 'approved', region_editor_for: [], country_editor_for: [], zone_editor_for: [] });
 assert.equal(db.prepare('SELECT registered_via FROM users WHERE id = ?').get(nu.id).registered_via, 'admin');
 assert.equal((await admin('/v1/admin/users', { body: { email: 'new@example.org', name: 'Dup', associated_centers: [c1.id] } })).status, 409);
 assert.equal((await admin('/v1/admin/users', { body: { email: 'z@example.org', name: 'Z', associated_centers: [999] } })).status, 400);
@@ -1069,5 +1069,69 @@ const nativeBackfillRes = await call('/v1/session', {
 });
 assert.equal(nativeBackfillRes.status, 200);
 assert.ok((await nativeBackfillRes.json()).sso_token);
+
+// Zones, countries, regions and the editors at those levels
+db.exec(`INSERT INTO zones VALUES (1,'Zone A'),(2,'Zone B');
+  INSERT INTO countries (id, zone_id, name) VALUES (1,1,'Land'),(2,2,'Land');
+  INSERT INTO regions (id, country_id, name, covers) VALUES (1,1,'North','N'),(2,1,'South','')`);
+const places = await (await call('/v1/places', { method: 'GET' })).json();
+assert.deepEqual([places.zones.length, places.countries.length, places.regions[0]], [2, 2, { id: 1, country_id: 1, name: 'North', covers: 'N' }]);
+assert.equal((await call('/v1/places', { method: 'GET', key: null })).status, 401);
+
+const placed = async (body) => admin('/v1/centers', { body });
+assert.equal((await placed({ name: 'Wrong', country_id: 2, region_id: 1 })).status, 400, 'region must be in the country');
+assert.equal((await placed({ name: 'Wrong', region_id: 1 })).status, 400);
+assert.equal((await placed({ name: 'Wrong', country_id: 99 })).status, 400);
+const north = (await (await placed({ name: 'North Center', country_id: 1, region_id: 1 })).json()).center;
+assert.deepEqual([north.country_id, north.region_id], [1, 1]);
+const kept = (await (await admin(`/v1/centers/${north.id}`, { method: 'PUT', body: { name: 'North Center' } })).json()).center;
+assert.deepEqual([kept.country_id, kept.region_id], [1, 1], 'an app that knows nothing of places leaves them alone');
+
+const lead = { email: 'lead@example.org', name: 'Lead', associated_centers: [north.id] };
+assert.equal((await admin('/v1/admin/users', { body: { ...lead, region_editor_for: [2] } })).status, 400, 'must belong to a center inside');
+assert.equal((await admin('/v1/admin/users', { body: { ...lead, email: null, zone_editor_for: [1] } })).status, 400);
+const made = (await (await admin('/v1/admin/users', { body: { ...lead, region_editor_for: [1], country_editor_for: [1], zone_editor_for: [1] } })).json()).user;
+assert.deepEqual([made.region_editor_for, made.country_editor_for, made.zone_editor_for, made.role], [[1], [1], [1], 'viewer']);
+const leadSession = await signIn(lead.email);
+assert.deepEqual(leadSession.user.region_editor_for, [1]);
+const untouched = (await (await admin(`/v1/admin/users/${made.id}`, { method: 'PUT', body: { name: 'Lead', associated_centers: [north.id] } })).json()).user;
+assert.deepEqual(untouched.zone_editor_for, [1], 'omitted roles are kept');
+
+// A center editor may not take over an account that holds one of these roles
+const local = (await (await admin('/v1/admin/users', { body: { email: 'local@example.org', name: 'Local', associated_centers: [north.id], editor_for: [north.id] } })).json()).user;
+const localToken = (await signIn(local.email)).token;
+const asLocal = (path, opts) => call(path, { bearer: localToken, ...opts });
+assert.equal((await asLocal(`/v1/admin/users/${made.id}`, { method: 'PUT', body: { name: 'Lead', email: 'mine@example.org', associated_centers: [north.id] } })).status, 403);
+assert.equal((await asLocal(`/v1/admin/users/${made.id}`, { method: 'DELETE' })).status, 403);
+assert.equal((await asLocal(`/v1/admin/users/${made.id}/approval`, { body: { status: 'rejected' } })).status, 403);
+assert.equal((await asLocal('/v1/admin/users/merge', { body: { target_user_id: local.id, source_user_ids: [made.id] } })).status, 403);
+assert.equal((await asLocal('/v1/admin/users', { body: { email: 'x@example.org', name: 'X', associated_centers: [north.id], region_editor_for: [1] } })).status, 403);
+
+// Organizers of an area may ask for the members of the centers inside it
+const far = (await (await placed({ name: 'Far Center', country_id: 1, region_id: 2 })).json()).center;
+const abroad = (await (await placed({ name: 'Abroad Center', country_id: 2 })).json()).center;
+for (const [name, center] of [['Farah', far], ['Abe', abroad]]) {
+  assert.equal((await admin('/v1/admin/users', { body: { email: `${name.toLowerCase()}@example.org`, name, associated_centers: [center.id] } })).status, 201);
+}
+const namesAt = async (path, bearer) => (await (await call(path, { method: 'GET', bearer })).json()).users.map((u) => u.name);
+assert(!(await namesAt('/v1/directory/users', leadSession.token)).includes('Farah'), 'own centers unless asked');
+const inArea = await namesAt('/v1/directory/users?scope=area', leadSession.token);
+assert(inArea.includes('Farah') && inArea.includes('Local') && !inArea.includes('Abe'));
+assert(!(await namesAt('/v1/directory/users?scope=area', localToken)).includes('Farah'), 'asking gives nothing without a role');
+
+// Organizers see the emails of those they organize for, and nobody else's
+const emailsAt = async (path, bearer) => Object.fromEntries((await (await call(path, { method: 'GET', bearer })).json()).users.map((u) => [u.name, u.email]));
+assert.equal((await emailsAt('/v1/directory/users?scope=area', leadSession.token)).Farah, 'farah@example.org');
+assert.equal((await emailsAt('/v1/directory/users?scope=area', localToken)).Lead, 'lead@example.org', 'a center editor, for their center');
+assert(Object.values(await emailsAt('/v1/directory/users', leadSession.token)).every((email) => email === undefined), 'only when organizing');
+
+// Moving the center ends the roles that depended on where it was
+const moved = await admin(`/v1/centers/${north.id}`, { method: 'PUT', body: { name: 'North Center', country_id: 1, region_id: 2 } });
+assert.equal(moved.status, 200);
+const after = (await (await admin('/v1/admin/users', { method: 'GET' })).json()).users.find((u) => u.id === made.id);
+assert.deepEqual([after.region_editor_for, after.country_editor_for, after.zone_editor_for], [[], [1], [1]]);
+// So does leaving the center
+const gone = (await (await admin(`/v1/admin/users/${made.id}`, { method: 'PUT', body: { name: 'Lead', associated_centers: [c1.id] } })).json()).user;
+assert.deepEqual([gone.country_editor_for, gone.zone_editor_for], [[], []]);
 
 console.log('smoke ok');

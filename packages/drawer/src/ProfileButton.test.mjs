@@ -24,7 +24,7 @@ vm.runInNewContext(compiled, { exports, require: (name) => {
   return dependencies[name];
 } });
 
-test('signing in keeps the profile button size while adding the status dot', () => {
+test('the status dot is grey signed out and green signed in, without changing the button size', () => {
   const signedOut = exports.ProfileButton({ user: null, onPress() {} });
   const signedIn = exports.ProfileButton({ user: {}, onPress() {} });
   const flatten = (style) => Object.assign({}, ...[style].flat().filter(Boolean));
@@ -34,12 +34,12 @@ test('signing in keeps the profile button size while adding the status dot', () 
   assert.equal(after.width, before.width);
   assert.equal(after.height, before.height);
   assert.equal(after.position, before.position);
-  assert.equal(signedOut.props.children[1], null);
-  assert.equal(signedIn.props.children[1].type, 'View');
+  assert.equal(flatten(signedOut.props.children[1].props.style).backgroundColor, '#9CA3AF');
+  assert.equal(flatten(signedIn.props.children[1].props.style).backgroundColor, '#22C55E');
 });
 
 test('partial theme overrides retain default colors', () => {
   const button = exports.ProfileButton({ user: {}, onPress() {}, theme: { primary: '#123456' } });
   assert.equal(button.props.children[0].props.color, '#fff');
-  assert.equal(Object.assign({}, ...button.props.children[1].props.style.filter(Boolean)).borderColor, '#123456');
+  assert.equal(button.props.children[0].type, 'CircleUserRound');
 });

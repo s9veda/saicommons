@@ -19,9 +19,11 @@ Native projects are generated into `src/ios` and `src/android` via Expo Continuo
 Cloudflare Worker (`src/api/index.ts`) backed by Turso HTTP pipeline (`turso.ts`) and conditional Hrana batches (`manager-transaction.ts`):
 - `users.ts`: `/v1/register`, `/v1/register-name`, `/v1/login`, `/v1/review-login`, `/v1/verify-otp`, `/v1/session`, and `/v1/logout` (clears SSO cookies), plus `/v1/sso/session` cookie exchange for cross-subdomain web SSO.
 - `centers.ts`: `/v1/centers` CRUD and editor assignments.
+- `places.ts`: `GET /v1/places` (zones, countries, regions) and the rules for centers' places and region/country/zone editors. Only admins assign those roles or manage accounts that hold one; a role ends when none of the user's centers is inside its area. Omitted fields in center and user writes are left as they are.
 - `admin.ts`: `/v1/admin/users` CRUD, batch import, approval status transitions (`/v1/admin/users/:id/approval`), user merge (`/v1/admin/users/merge`), and delete-by-email.
 - `feedback.ts`: `/v1/feedback` submission and admin list/update/delete of app feedback.
-- Database schema in `database/schema.sql` (`centers`, `users`, `otp_codes`, `otp_request_log`, `feedback`), with case-folding `name-key.mjs` and SQLite triggers enforcing membership and role constraints.
+- Database schema in `database/schema.sql` (`centers`, `users`, `otp_codes`, `otp_request_log`, `feedback`, `zones`, `countries`, `regions`), with case-folding `name-key.mjs` and SQLite triggers enforcing membership and role constraints.
+- Zones, countries and regions (zone → country → optional region) have no maintenance screens; `database/seed.sql` holds them, generated from `database/hierarchy.csv`.
 
 See [DESIGN.md](./DESIGN.md) for the full API, security, trust-boundary, and database specification.
 

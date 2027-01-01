@@ -7,6 +7,10 @@ export interface BaseUser {
   associated_centers: number[];
   is_admin: boolean;
   editor_for: number[];
+  /** Who may post events for a region, country or zone. Optional so hosts can build users without them. */
+  region_editor_for?: number[];
+  country_editor_for?: number[];
+  zone_editor_for?: number[];
   role: 'admin' | 'editor' | 'viewer';
   approval_status: 'approved' | 'pending' | 'rejected';
   /** Set on deleted accounts, which only management views receive. */
@@ -122,8 +126,6 @@ export interface ProfileButtonProps {
   theme?: Partial<DrawerTheme>;
   /** Button background, for hosts whose header is not the default green */
   color?: string;
-  /** Signed-in dot color */
-  dotColor?: string;
 }
 
 /** Props for the ProfileDrawer component */

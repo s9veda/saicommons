@@ -5,6 +5,7 @@ import { USER_SELECT, assertCentersExist, managedUser, parseCenterList, parsePro
 import { nameKey } from './name-key.mjs';
 import { managerTransaction } from './manager-transaction';
 import { ADMIN_UNDELETABLE, purgeAccount } from './account';
+import { NO_SCOPE_ROLES, SCOPE_FIELDS, hasScopeRole, placesOfCenters, pruneScopeRolesSql, type ScopeRoles } from './places';
 
 const MAX_IMPORT = 100;
 
@@ -38,7 +39,8 @@ export async function adminImport(ctx: Ctx): Promise<Response> {
         ON CONFLICT(email) WHERE email IS NOT NULL DO UPDATE SET
           name = CASE WHEN users.is_admin = 1 AND excluded.is_admin = 0 THEN NULL ELSE excluded.name END, name_key = excluded.name_key, gender = excluded.gender,
           is_admin = excluded.is_admin, associated_centers = excluded.associated_centers,
-          editor_for = excluded.editor_for, updated_at = excluded.updated_at`,
+          editor_for = excluded.editor_for, updated_at = excluded.updated_at,
+          ${pruneScopeRolesSql('users', 'excluded.associated_centers')}`,
       args: [crypto.randomUUID(), email, profile.name, nameKey(profile.name), profile.gender, item.is_admin ? 1 : 0,
         JSON.stringify(associated), JSON.stringify(editorFor), now, now],
     });
@@ -51,6 +53,31 @@ export async function adminImport(ctx: Ctx): Promise<Response> {
 function parseFlags(item: Record<string, unknown>) {
   if (item.is_admin !== undefined && typeof item.is_admin !== 'boolean') throw new HttpError(400, 'is_admin must be a boolean');
   return { isAdmin: item.is_admin === true, editorFor: parseCenterList(item.editor_for, 'editor_for') };
+}
+
+/**
+ * The region, country and zone roles to store. Only administrators set them; a caller that leaves a field out
+ * keeps what the user has, minus anything their new centers no longer cover.
+ */
+async function scopeRoles(ctx: Ctx, item: Record<string, unknown>, current: ScopeRoles, isAdmin: boolean, email: string | null, centers: number[]): Promise<ScopeRoles> {
+  const given = SCOPE_FIELDS.filter((field) => item[field] !== undefined);
+  const roles = { ...current };
+  for (const field of given) roles[field] = parseCenterList(item[field], field);
+  if (ctx.principal && !ctx.principal.isAdmin && hasScopeRole(roles)) {
+    throw new HttpError(403, 'Only administrators can assign region, country and zone editors');
+  }
+  if (isAdmin) return NO_SCOPE_ROLES; // Administrators can already do everything.
+  if (!hasScopeRole(roles)) return roles;
+  const covered = await placesOfCenters(ctx.env, centers);
+  for (const field of SCOPE_FIELDS) {
+    if (given.includes(field)) {
+      if (roles[field].some((id) => !covered[field].includes(id))) {
+        throw new HttpError(400, 'A region, country or zone editor must belong to a center inside it');
+      }
+    } else roles[field] = roles[field].filter((id) => covered[field].includes(id));
+  }
+  if (hasScopeRole(roles) && !email) throw new HttpError(400, 'An email is required for administrators and editors');
+  return roles;
 }
 
 function validateManagedUser(name: string, email: string | null, isAdmin: boolean, editorFor: number[], centers: number[]): void {
@@ -86,6 +113,7 @@ function reviewManagerClause(principal: NonNullable<Ctx['principal']>): { sql: s
 function editorTargetCheckSql(alias: string): string {
   return `${alias}.is_admin = 0
     AND json_array_length(COALESCE(${alias}.associated_centers, '[]')) > 0
+    ${SCOPE_FIELDS.map((field) => `AND json_array_length(${alias}.${field}) = 0`).join(' ')}
     AND NOT EXISTS (SELECT 1 FROM json_each(COALESCE(${alias}.associated_centers, '[]')) member
       WHERE NOT EXISTS (SELECT 1 FROM json_each(manager.editor_for) allowed WHERE allowed.value = member.value))`;
 }
@@ -123,6 +151,13 @@ async function loadUser(ctx: Ctx, id: string) {
   return rows[0] ? publicUser(rows[0] as unknown as UserRow) : null;
 }
 
+/** A center editor who could change such an account's email would take over its role. */
+function assertMayManageScopeEditor(ctx: Ctx, user: ScopeRoles): void {
+  if (ctx.principal && !ctx.principal.isAdmin && hasScopeRole(user)) {
+    throw new HttpError(403, 'Only administrators can manage region, country and zone editors');
+  }
+}
+
 /** Refuses changes that would lock everyone out: removing one's own admin rights, or the last admin. */
 async function assertAdminRemovable(ctx: Ctx, target: { id: string; email: string | null; is_admin: boolean }, action: string): Promise<void> {
   if (!target.is_admin) return;
@@ -140,6 +175,7 @@ export async function adminCreate(ctx: Ctx): Promise<Response> {
   await assertCentersExist(ctx.env, associated);
   validateManagedUser(profile.name, email, isAdmin, editorFor, associated);
   if (ctx.principal && !ctx.principal.isAdmin && isAdmin) throw new HttpError(403, 'Editors cannot assign administrator access');
+  const scopes = await scopeRoles(ctx, payload, NO_SCOPE_ROLES, isAdmin, email, associated);
   
   // Only check email uniqueness if email is provided
   if (email) await assertEmailNotDeleted(ctx, email);
@@ -150,9 +186,11 @@ export async function adminCreate(ctx: Ctx): Promise<Response> {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const guard = mutationGuard(ctx, associated, false);
-  const inserted = await query(ctx.env, `INSERT INTO users (id, email, name, name_key, gender, is_admin, registered_via, associated_centers, editor_for, created_at, updated_at)
-    SELECT ?, ?, ?, ?, ?, ?, 'admin', ?, ?, ?, ? WHERE ${guard.sql} RETURNING id`,
-  [id, email, profile.name, nameKey(profile.name), profile.gender, isAdmin ? 1 : 0, JSON.stringify(associated), JSON.stringify(editorFor), now, now, ...guard.args]);
+  const inserted = await query(ctx.env, `INSERT INTO users (id, email, name, name_key, gender, is_admin, registered_via, associated_centers, editor_for,
+    ${SCOPE_FIELDS.join(', ')}, created_at, updated_at)
+    SELECT ?, ?, ?, ?, ?, ?, 'admin', ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql} RETURNING id`,
+  [id, email, profile.name, nameKey(profile.name), profile.gender, isAdmin ? 1 : 0, JSON.stringify(associated), JSON.stringify(editorFor),
+    ...SCOPE_FIELDS.map((field) => JSON.stringify(scopes[field])), now, now, ...guard.args]);
   if (inserted.rows.length === 0) throw new HttpError(403, 'You cannot manage users in the selected centers');
   return json(201, { user: await loadUser(ctx, id) });
 }
@@ -171,17 +209,21 @@ export async function adminUpdate(ctx: Ctx): Promise<Response> {
   if (payload.revoke_sessions !== undefined && typeof payload.revoke_sessions !== 'boolean') throw new HttpError(400, 'revoke_sessions must be a boolean');
   validateManagedUser(profile.name, email, isAdmin, editorFor, associated);
   if (ctx.principal && !ctx.principal.isAdmin && (current.is_admin || isAdmin)) throw new HttpError(403, 'Editors cannot manage administrators');
+  assertMayManageScopeEditor(ctx, current);
   
   if (current.is_admin && !isAdmin) await assertAdminRemovable(ctx, current, 'remove administrator rights from');
   await assertCentersExist(ctx.env, associated);
+  const scopes = await scopeRoles(ctx, payload, current, isAdmin, email, associated);
   
   const guard = mutationGuard(ctx, associated, true);
   const updated = await query(ctx.env, `UPDATE users SET email = ?, name = ?, name_key = ?, gender = ?, is_admin = ?, associated_centers = ?, editor_for = ?,
+    ${SCOPE_FIELDS.map((field) => `${field} = ?`).join(', ')},
     session_version = session_version + CASE WHEN email IS NULL AND ? IS NOT NULL AND ? = 1 THEN 1 ELSE ? END,
     updated_at = ? WHERE id = ? AND ${guard.sql}
     AND (users.is_admin = 0 OR ? = 1 OR (users.id != ? AND (SELECT COUNT(*) FROM users WHERE is_admin = 1 AND deleted_at IS NULL) > 1)) RETURNING id`,
-  [email, profile.name, nameKey(profile.name), profile.gender, isAdmin ? 1 : 0, JSON.stringify(associated), JSON.stringify(editorFor), email,
-    isAdmin || editorFor.length > 0 ? 1 : 0, payload.revoke_sessions === true ? 1 : 0,
+  [email, profile.name, nameKey(profile.name), profile.gender, isAdmin ? 1 : 0, JSON.stringify(associated), JSON.stringify(editorFor),
+    ...SCOPE_FIELDS.map((field) => JSON.stringify(scopes[field])), email,
+    isAdmin || editorFor.length > 0 || hasScopeRole(scopes) ? 1 : 0, payload.revoke_sessions === true ? 1 : 0,
     new Date().toISOString(), id, ...guard.args, isAdmin ? 1 : 0, ctx.principal?.id ?? '']);
   if (updated.rows.length === 0) throw new HttpError(403, 'You cannot manage this user or the selected centers');
   return json(200, { user: await loadUser(ctx, id) });
@@ -195,13 +237,14 @@ export async function adminSetApproval(ctx: Ctx): Promise<Response> {
   const current = await loadUser(ctx, id);
   if (!current) throw new HttpError(404, 'User not found');
   assertNotDeleted(current);
+  assertMayManageScopeEditor(ctx, current);
   if (current.is_admin && status === 'rejected') throw new HttpError(409, 'Administrators cannot be rejected; remove their access by editing them');
   const guard = mutationGuard(ctx, null, true);
   const now = new Date().toISOString();
   const updated = await query(ctx.env, `UPDATE users SET approval_status = ?, approved_by = ?, approved_at = ?, updated_at = ?,
     session_version = session_version + CASE WHEN ? = 'rejected' AND approval_status != 'rejected' THEN 1 ELSE 0 END
     WHERE id = ? AND (? != 'rejected' OR COALESCE(users.is_admin, 0) = 0) AND ${guard.sql}
-    RETURNING id, email, name, gender, is_admin, associated_centers, editor_for, session_version, approval_status, approved_by, approved_at`,
+    RETURNING id, email, name, gender, is_admin, associated_centers, editor_for, ${SCOPE_FIELDS.join(', ')}, session_version, approval_status, approved_by, approved_at`,
   [status, ctx.actor, now, now, status, id, status, ...guard.args]);
   if (updated.rows.length === 0) {
     if (status === 'rejected' && (await loadUser(ctx, id))?.is_admin) {
@@ -245,6 +288,7 @@ async function deleteUser(ctx: Ctx, id: string, permanent = false): Promise<Resp
   if (user.deleted_at) return json(200, { ok: true, deleted: 0 });
   if (ctx.principal && !ctx.principal.isAdmin && user.is_admin) throw new HttpError(403, 'Editors cannot manage administrators');
   if (user.is_admin) throw new HttpError(409, ADMIN_UNDELETABLE);
+  assertMayManageScopeEditor(ctx, user);
   const guard = mutationGuard(ctx, null, true);
   const now = new Date().toISOString();
   const updated = await query(ctx.env, `UPDATE users SET deleted_at = ?, updated_at = ?, session_version = session_version + 1
@@ -263,6 +307,7 @@ export async function adminRestore(ctx: Ctx): Promise<Response> {
   const current = await loadUser(ctx, id);
   if (!current) throw new HttpError(404, 'User not found');
   if (ctx.principal && !ctx.principal.isAdmin && current.is_admin) throw new HttpError(403, 'Editors cannot manage administrators');
+  assertMayManageScopeEditor(ctx, current);
   if (current.deleted_at) {
     const guard = mutationGuard(ctx, null, true);
     const updated = await query(ctx.env, `UPDATE users SET deleted_at = NULL, updated_at = ? WHERE id = ? AND ${guard.sql} RETURNING id`,
@@ -328,6 +373,7 @@ export async function adminMergeUsers(ctx: Ctx): Promise<Response> {
     if (target.is_admin || sources.some((s) => s.is_admin)) {
       throw new HttpError(403, 'Editors cannot manage administrators');
     }
+    [target, ...sources].forEach((user) => assertMayManageScopeEditor(ctx, user));
     const allowedCenters = ctx.principal.editorFor;
     const canManage = (u: { associated_centers: number[] }) =>
       u.associated_centers.length > 0 && u.associated_centers.every((c) => allowedCenters.includes(c));

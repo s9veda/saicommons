@@ -1,6 +1,26 @@
 -- Initialize a new database: turso db shell <db-name> < database/schema.sql
 -- Center memberships and editor permissions are stored as JSON arrays on users.
 
+-- Zone > country > region (optional) > center. Zones, countries and regions are seeded with SQL; no screen edits them.
+CREATE TABLE IF NOT EXISTS zones (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE
+);
+CREATE TABLE IF NOT EXISTS countries (
+  id INTEGER PRIMARY KEY,
+  zone_id INTEGER NOT NULL REFERENCES zones(id),
+  name TEXT NOT NULL COLLATE NOCASE,
+  UNIQUE (zone_id, name)
+);
+CREATE TABLE IF NOT EXISTS regions (
+  id INTEGER PRIMARY KEY,
+  country_id INTEGER NOT NULL REFERENCES countries(id),
+  name TEXT NOT NULL COLLATE NOCASE,
+  -- What the region takes in, such as its states. Shown to people; may be empty.
+  covers TEXT NOT NULL DEFAULT '',
+  UNIQUE (country_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS centers (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -8,7 +28,10 @@ CREATE TABLE IF NOT EXISTS centers (
   created_by TEXT,
   updated_by TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  -- The country gives the zone. The region is optional. NULL until assigned.
+  region_id INTEGER REFERENCES regions(id),
+  country_id INTEGER REFERENCES countries(id)
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -31,7 +54,10 @@ CREATE TABLE IF NOT EXISTS users (
   approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('approved', 'pending', 'rejected')),
   approved_by TEXT,
   approved_at TEXT,
-  deleted_at TEXT
+  deleted_at TEXT,
+  region_editor_for TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(region_editor_for)),
+  country_editor_for TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(country_editor_for)),
+  zone_editor_for TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(zone_editor_for))
 );
 
 -- At most one active OTP per email; a new request replaces the previous one.
@@ -112,6 +138,66 @@ END;
 CREATE TRIGGER IF NOT EXISTS centers_in_use BEFORE DELETE ON centers
 WHEN EXISTS (SELECT 1 FROM users u, json_each(COALESCE(u.associated_centers, '[]')) c WHERE c.value = CAST(OLD.id AS INTEGER))
 BEGIN SELECT RAISE(ABORT, 'SAI_CENTER_IN_USE'); END;
+
+CREATE TRIGGER IF NOT EXISTS centers_place_insert BEFORE INSERT ON centers BEGIN
+  SELECT CASE WHEN NEW.country_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM countries WHERE id = NEW.country_id)
+    THEN RAISE(ABORT, 'SAI_UNKNOWN_COUNTRY') END;
+  SELECT CASE WHEN NEW.region_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM regions WHERE id = NEW.region_id AND country_id IS NEW.country_id)
+    THEN RAISE(ABORT, 'SAI_REGION_COUNTRY') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS centers_place_update BEFORE UPDATE OF region_id, country_id ON centers BEGIN
+  SELECT CASE WHEN NEW.country_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM countries WHERE id = NEW.country_id)
+    THEN RAISE(ABORT, 'SAI_UNKNOWN_COUNTRY') END;
+  SELECT CASE WHEN NEW.region_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM regions WHERE id = NEW.region_id AND country_id IS NEW.country_id)
+    THEN RAISE(ABORT, 'SAI_REGION_COUNTRY') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS users_scope_editor_insert BEFORE INSERT ON users BEGIN
+  SELECT CASE WHEN NEW.email IS NULL AND (json_array_length(NEW.region_editor_for) > 0
+    OR json_array_length(NEW.country_editor_for) > 0 OR json_array_length(NEW.zone_editor_for) > 0)
+    THEN RAISE(ABORT, 'SAI_EMAIL_REQUIRED') END;
+  -- An editor of a region, country or zone belongs to a center inside it.
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM json_each(NEW.region_editor_for) e WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(COALESCE(NEW.associated_centers, '[]')) a
+        JOIN centers c ON CAST(c.id AS INTEGER) = a.value
+      WHERE c.region_id = e.value))
+    THEN RAISE(ABORT, 'SAI_REGION_EDITOR_CENTER') END;
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM json_each(NEW.country_editor_for) e WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(COALESCE(NEW.associated_centers, '[]')) a
+        JOIN centers c ON CAST(c.id AS INTEGER) = a.value
+      WHERE c.country_id = e.value))
+    THEN RAISE(ABORT, 'SAI_COUNTRY_EDITOR_CENTER') END;
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM json_each(NEW.zone_editor_for) e WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(COALESCE(NEW.associated_centers, '[]')) a
+        JOIN centers c ON CAST(c.id AS INTEGER) = a.value
+        JOIN countries n ON n.id = c.country_id
+      WHERE n.zone_id = e.value))
+    THEN RAISE(ABORT, 'SAI_ZONE_EDITOR_CENTER') END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS users_scope_editor_update BEFORE UPDATE OF email, associated_centers, region_editor_for, country_editor_for, zone_editor_for ON users BEGIN
+  SELECT CASE WHEN NEW.email IS NULL AND (json_array_length(NEW.region_editor_for) > 0
+    OR json_array_length(NEW.country_editor_for) > 0 OR json_array_length(NEW.zone_editor_for) > 0)
+    THEN RAISE(ABORT, 'SAI_EMAIL_REQUIRED') END;
+  -- An editor of a region, country or zone belongs to a center inside it.
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM json_each(NEW.region_editor_for) e WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(COALESCE(NEW.associated_centers, '[]')) a
+        JOIN centers c ON CAST(c.id AS INTEGER) = a.value
+      WHERE c.region_id = e.value))
+    THEN RAISE(ABORT, 'SAI_REGION_EDITOR_CENTER') END;
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM json_each(NEW.country_editor_for) e WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(COALESCE(NEW.associated_centers, '[]')) a
+        JOIN centers c ON CAST(c.id AS INTEGER) = a.value
+      WHERE c.country_id = e.value))
+    THEN RAISE(ABORT, 'SAI_COUNTRY_EDITOR_CENTER') END;
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM json_each(NEW.zone_editor_for) e WHERE NOT EXISTS (
+      SELECT 1 FROM json_each(COALESCE(NEW.associated_centers, '[]')) a
+        JOIN centers c ON CAST(c.id AS INTEGER) = a.value
+        JOIN countries n ON n.id = c.country_id
+      WHERE n.zone_id = e.value))
+    THEN RAISE(ABORT, 'SAI_ZONE_EDITOR_CENTER') END;
+END;
 
 -- ============================================================================
 -- FEEDBACK TABLE

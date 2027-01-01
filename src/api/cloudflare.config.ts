@@ -12,8 +12,8 @@ export default defineConfig({
 			MANTRA_JAPAM_API: bindings.worker({
 				worker: "saimantrajapam-api",
 			}),
-			SAIEVENTS_API: bindings.worker({
-				worker: "saievents-api",
+			SAICALENDAR_API: bindings.worker({
+				worker: "saicalendar-api",
 			}),
 		},
 	},

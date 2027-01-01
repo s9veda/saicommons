@@ -134,6 +134,16 @@ const hi: { [K in keyof typeof en]: string } = {
   themeSystem: 'थीम: डिवाइस के अनुसार',
   themeLight: 'थीम: लाइट',
   themeDark: 'थीम: डार्क',
+  country: 'देश',
+  region: 'क्षेत्र',
+  placesError: 'देश और क्षेत्र लोड नहीं हो सके।',
+  placesHint: 'केवल वे इलाके दिखाए गए हैं जहाँ इस उपयोगकर्ता के केंद्र हैं।',
+  regionEditorFor: 'क्षेत्र संपादक',
+  countryEditorFor: 'देश संपादक',
+  zoneEditorFor: 'ज़ोन संपादक',
+  regionEditor: 'क्षेत्र संपादक',
+  countryEditor: 'देश संपादक',
+  zoneEditor: 'ज़ोन संपादक',
 };
 
 export default hi;

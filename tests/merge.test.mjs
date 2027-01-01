@@ -61,6 +61,7 @@ function createHarness() {
       }
     },
   };
+  const places = loadModule('../src/api/places.ts', { './turso': turso, './cache': { cachedQuery: turso.query }, './common': common });
   const users = loadModule('../src/api/users.ts', {
     './turso': turso,
     './common': common,
@@ -74,6 +75,7 @@ function createHarness() {
     './cache': { cachedQuery: turso.query },
     './common': common,
     './users': users,
+    './places': places,
     './name-key.mjs': { nameKey },
     './manager-transaction': managerTransaction,
     './account': { ADMIN_UNDELETABLE: 'Administrator accounts cannot be deleted. Remove administrator access first.', purgeAccount: async () => { throw new Error('merge never purges'); } },

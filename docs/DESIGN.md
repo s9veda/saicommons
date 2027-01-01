@@ -55,7 +55,7 @@ Each center has a name (unique case-insensitively, `badge_text_color` hex, audit
 | Endpoint | Auth | Notes |
 |---|---|---|
 | `GET /v1/centers`, `GET /v1/centers/:id` | client key | Center: `id`, `name`, `badge_text_color`, `editor_ids` (user ids), `member_count`, audit fields. Public so apps can show a center picker at registration |
-| `GET /v1/directory/users` | client key + session | Signed-in user directory: approved users sharing a center with the caller (all approved users for admins). Returns `id`, `name`, `gender`, `associated_centers`, `is_admin`, `editor_for`, `role`; no email or approval metadata |
+| `GET /v1/directory/users` | client key + session | Signed-in user directory: approved users sharing a center with the caller (all approved users for admins). With `?scope=area`, a region, country or zone editor also gets the members of every center in their area (Sai Calendar uses this to register people). That request also returns `email` for members of the centers the caller edits or that are in their area (all members for admins), if the caller signed in with an emailed code or review login. Returns `id`, `name`, `gender`, `associated_centers`, `is_admin`, `editor_for`, `role`; no approval metadata, and no email except as noted for `scope=area` |
 | `POST /v1/centers` | admin | `name` (req), `badge_text_color` (default `#000000`), `editor_ids` (opt). 409 on duplicate name |
 | `PUT /v1/centers/:id` | admin | Same body; `editor_ids`, when present, replaces the editor set (removed editors remain viewers) |
 | `DELETE /v1/centers/:id` | admin | 409 with the list of associated users while any exist |
@@ -93,7 +93,7 @@ associate users and pairs with several.
 
 ## Admin app and shared drawer
 
-The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with generated native projects in `src/ios/` and `src/android/`. It accepts approved users' email OTP sign-in and, when configured, scoped app-store review sign-in. The profile drawer displays management actions only for administrators and center editors, and feedback actions for administrators; the home screen shows icons that open the web versions of Sai Bhajan Studio, Sai Mantra Japam and Sai Events. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `localStorage` (legacy `sessionStorage` tokens migrate on load); native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
+The Expo Admin app uses `src/index.ts` and the shared UI in `src/web/`, with generated native projects in `src/ios/` and `src/android/`. It accepts approved users' email OTP sign-in and, when configured, scoped app-store review sign-in. The profile drawer displays management actions only for administrators and center editors, and feedback actions for administrators; the home screen shows icons that open the web versions of Sai Bhajan Studio, Sai Mantra Japam and Sai Calendar. A platform-specific `EXPO_PUBLIC_API_KEY` identifies the client. Browser tokens use `localStorage` (legacy `sessionStorage` tokens migrate on load); native tokens use Expo SecureStore. The web origin must be in `ALLOWED_ORIGINS`. Native builds require a device-reachable API URL and platform signing for distribution.
 
 The drawer lives in `packages/drawer/` and can be consumed by other Expo hosts on web, iOS, and Android. Hosts configure its API, session, theme, and optional management and content; its default authentication and management use the Sai Commons API. See the [drawer README](../packages/drawer/README.md) for packaging, peer dependencies, and adapting other user models. It is not automatically published or integrated into sibling apps.
 
@@ -135,3 +135,15 @@ A key shipped in a web page or mobile binary is not a secret, so it is one layer
 - Requests are rejected when declared content length or decoded text length exceeds 8192; error responses do not include database or Brevo details.
 - Multi-statement writes use a conditional Hrana batch (`BEGIN`, steps, `COMMIT`, `ROLLBACK` if the commit did not succeed).
 - Secrets live in Worker secrets; the Turso token should be scoped to this database.
+
+## Zone, country and region names
+
+Hierarchy: zone → country → region (optional) → center. Wherever one is shown (pickers, lists, roles, event labels):
+
+| Level | Shown as | Example |
+|---|---|---|
+| Zone | zone | SSSIO - Zone 3 - Australasia |
+| Country | country / zone | Australia / SSSIO - Zone 3 - Australasia |
+| Region | region / country / zone | Victoria / Australia / SSSGC Zone 3 - Australia |
+
+A country name alone is ambiguous: the same country can be under an SSSIO zone and an SSSGC zone. A center belongs to only one of them.

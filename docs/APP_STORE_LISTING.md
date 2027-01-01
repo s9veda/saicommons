@@ -30,6 +30,10 @@ https://saicommons.s9veda.org
 
 https://saicommons.s9veda.org
 
+## Contact email
+
+s9veda@gmail.com
+
 ## Copyright
 
 2026 s9veda
@@ -42,4 +46,6 @@ https://saicommons.s9veda.org
 - Center and user management screens appear only for users with the right role and center access. Approved viewers see their own profile and account details.
 - Users can delete their account from the profile drawer ("Delete account"). Data is retained for restoring until an administrator permanently deletes it, as the privacy policy explains. Review and administrator accounts cannot be deleted.
 - App language can be changed in the profile drawer. Supported languages: English, Spanish, Hindi, French, Italian, Russian, Telugu, and Tamil.
-- The app has no in-app purchases, ads, or analytics.
+- Register: profile icon, then create an account with an email address; a code is emailed to it. Sign in the same way.
+- User content: the app publishes nothing that users write to other users; feedback is read only by administrators.
+- The app has no in-app purchases, paid content, ads, or analytics.

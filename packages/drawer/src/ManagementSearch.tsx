@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View, TextInput } from 'react-native';
+import { Platform, Pressable, View, TextInput } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { createStyles } from './ui';
 import { useDrawerTheme } from './Context';
@@ -11,6 +11,9 @@ export interface ManagementSearchProps {
   value: string;
   onChangeText: (value: string) => void;
 }
+
+/** Browsers ring a focused input, which here is a box inside the search box's own border. */
+const noFocusRing = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
 export function ManagementSearch({ label, value, onChangeText }: ManagementSearchProps) {
   const t = useDrawerTranslation();
@@ -28,7 +31,7 @@ export function ManagementSearch({ label, value, onChangeText }: ManagementSearc
         placeholderTextColor={fg(theme.muted)}
         autoCapitalize="none"
         returnKeyType="search"
-        style={styles.searchInput}
+        style={[styles.searchInput, noFocusRing]}
       />
       {value ? (
         <Pressable accessibilityRole="button" accessibilityLabel={t('clearSelection')} hitSlop={10} onPress={() => onChangeText('')}>

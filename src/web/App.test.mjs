@@ -64,7 +64,7 @@ const dependencies = {
   './assets/saicommons-header.png': 'app-icon',
   './assets/saibhajanstudio-header.png': 'bhajan-icon',
   './assets/saimantrajapam-header.png': 'mantra-icon',
-  './assets/saievents-header.png': 'events-icon',
+  './assets/saicalendar-header.png': 'calendar-icon',
 };
 const exports = {};
 const appEnv = {};
@@ -84,9 +84,9 @@ test('signed-in home links to the other apps and keeps management in the profile
   assert.ok(!tree.includes('Welcome to the Admin app. You are signed in.'));
   const links = walk(tree.find((node) => node?.type?.name === 'AppLinks').type());
   const apps = links.filter((node) => node?.props?.accessibilityRole === 'link');
-  assert.deepEqual(apps.map((node) => node.props.accessibilityLabel), ['Sai Bhajan Studio', 'Sai Mantra Japam', 'Sai Events']);
+  assert.deepEqual(apps.map((node) => node.props.accessibilityLabel), ['Sai Bhajan Studio', 'Sai Mantra Japam', 'Sai Calendar']);
   apps[2].props.onPress();
-  assert.equal(openedUrl, 'https://saievents.s9veda.org');
+  assert.equal(openedUrl, 'https://saicalendar.s9veda.org');
   assert.equal(tree.some((node) => node?.props?.accessibilityRole === 'tablist'), false);
   const drawer = tree.find((node) => node?.type === 'ProfileDrawer');
   assert.equal(drawer.props.enableManagement, true);

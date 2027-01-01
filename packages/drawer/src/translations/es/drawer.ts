@@ -228,6 +228,16 @@ const es: { [K in keyof typeof en]: string } = {
   themeSystem: 'Tema: según el dispositivo',
   themeLight: 'Tema: claro',
   themeDark: 'Tema: oscuro',
+  country: 'País',
+  region: 'Región',
+  placesError: 'No se pudieron cargar los países y regiones.',
+  placesHint: 'Solo aparecen las zonas geográficas donde están los centros de este usuario.',
+  regionEditorFor: 'Editor de región para',
+  countryEditorFor: 'Editor de país para',
+  zoneEditorFor: 'Editor de zona para',
+  regionEditor: 'Editor de región',
+  countryEditor: 'Editor de país',
+  zoneEditor: 'Editor de zona',
 };
 
 export default es;

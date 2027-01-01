@@ -24,6 +24,15 @@
         height: 100%;
         flex: 1;
       }
+      /* Safari on iPhone and iPad zooms the page into a focused field whose text is under 16px.
+         Only those devices match this query; pinch to zoom still works. */
+      @supports (-webkit-touch-callout: none) {
+        input,
+        select,
+        textarea {
+          font-size: 16px !important;
+        }
+      }
     </style>
   </head>
 

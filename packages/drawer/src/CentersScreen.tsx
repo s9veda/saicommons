@@ -6,6 +6,8 @@ import { adminMemberIds, usersWithEmail } from './userFilters';
 import { AddButton, Badge, Button, ErrorText, Field, FormModal, ManagementHeader, ManagementSearch, MultiSelectDropdown, RowActions, confirmAction, useManagementTheme } from './managementUi';
 import { useDrawerTranslation } from './LanguageContext';
 import { fg, line } from './appearance';
+import { countryLabel, placeLabel } from './places';
+import { usePlaces } from './usePlaces';
 
 const DEFAULT_COLOR = '#1e40af';
 const PRESETS = [
@@ -20,6 +22,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
   const [editing, setEditing] = useState<Center | 'new' | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const { places } = usePlaces();
   const usersById = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
   const shown = centers.filter((center) => center.name.toLowerCase().includes(search.trim().toLowerCase()));
 
@@ -84,6 +87,7 @@ export function CentersScreen({ centers, users, reload }: { centers: Center[]; u
                   <Badge label={center.name} color={centerColor} />
                   <Text style={[managementStyles.rowMeta, { marginTop: 0 }]}>{centerColor}</Text>
                 </View>
+                {places && !!placeLabel(places, center) && <Text style={managementStyles.rowMeta}>{placeLabel(places, center)}</Text>}
                 <Text style={managementStyles.rowMeta}>
                   {t(center.member_count === 1 ? 'countMember' : 'countMembers', { count: center.member_count })} · {t(editorIds.length === 1 ? 'countEditor' : 'countEditors', { count: editorIds.length })} · {t(adminIds.length === 1 ? 'countAdmin' : 'countAdmins', { count: adminIds.length })}
                 </Text>
@@ -129,6 +133,12 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
   const [editorIds, setEditorIds] = useState<Set<string>>(new Set(center?.editor_ids ?? []));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { places, failed } = usePlaces();
+  const [countryId, setCountryId] = useState<number | null>(center?.country_id ?? null);
+  const [regionId, setRegionId] = useState<number | null>(center?.region_id ?? null);
+  const countryOptions = places ? places.countries.map((country) => ({ id: country.id, label: countryLabel(places, country.id) })) : [];
+  const regionOptions = places?.regions.filter((region) => region.country_id === countryId)
+    .map((region) => ({ id: region.id, label: region.name, secondaryLabel: region.covers || undefined })) ?? [];
   const validColor = /^#[0-9a-fA-F]{6}$/.test(color);
   // Admins are not offered as editors. Any existing assignment of theirs is kept unchanged on save.
   const eligibleUsers = usersWithEmail(users).filter((u) => !u.is_admin);
@@ -144,7 +154,11 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
     setBusy(true);
     setError('');
     try {
-      await api.saveCenter(center?.id ?? null, { name, badge_text_color: color, editor_ids: [...editorIds] });
+      await api.saveCenter(center?.id ?? null, {
+        name, badge_text_color: color, editor_ids: [...editorIds],
+        // Left out until the lists load, so that saving cannot clear a place nobody saw.
+        ...(places ? { country_id: countryId, region_id: regionId } : {}),
+      });
       await onSaved();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('saveFailed'));
@@ -173,6 +187,36 @@ function CenterForm({ center, users, onClose, onSaved }: { center: Center | null
         ))}
       </View>
       {validColor && <View style={{ marginBottom: 12 }}><Badge label={name || t('preview')} color={color} /></View>}
+      {failed && <ErrorText message={t('placesError')} />}
+      {places && (
+        <>
+          <Text style={managementStyles.formLabel}>{t('country')}</Text>
+          <MultiSelectDropdown<number>
+            single
+            searchable
+            options={countryOptions}
+            selected={new Set(countryId === null ? [] : [countryId])}
+            onChange={(next) => { setCountryId([...next][0] ?? null); setRegionId(null); }}
+            title={t('country')}
+            accessibilityLabel={t('country')}
+            placeholder={t('notSet')}
+          />
+          {regionOptions.length > 0 && (
+            <>
+              <Text style={managementStyles.formLabel}>{t('region')}</Text>
+              <MultiSelectDropdown<number>
+                single
+                options={regionOptions}
+                selected={new Set(regionId === null ? [] : [regionId])}
+                onChange={(next) => setRegionId([...next][0] ?? null)}
+                title={t('region')}
+                accessibilityLabel={t('region')}
+                placeholder={t('notSet')}
+              />
+            </>
+          )}
+        </>
+      )}
       <Text style={managementStyles.formLabel}>{t('centerEditors', { count: editorCount })}</Text>
       <MultiSelectDropdown
         options={editorOptions}

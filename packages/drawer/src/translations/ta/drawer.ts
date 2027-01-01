@@ -134,6 +134,16 @@ const ta: { [K in keyof typeof en]: string } = {
   themeSystem: 'தீம்: சாதனத்தின்படி',
   themeLight: 'தீம்: ஒளி',
   themeDark: 'தீம்: இருள்',
+  country: 'நாடு',
+  region: 'பிராந்தியம்',
+  placesError: 'நாடுகளையும் பிராந்தியங்களையும் ஏற்ற முடியவில்லை.',
+  placesHint: 'இந்தப் பயனரின் மையங்கள் உள்ள பகுதிகள் மட்டுமே காட்டப்படுகின்றன.',
+  regionEditorFor: 'பிராந்திய திருத்துபவர் பொறுப்பு',
+  countryEditorFor: 'நாட்டுத் திருத்துபவர் பொறுப்பு',
+  zoneEditorFor: 'மண்டலத் திருத்துபவர் பொறுப்பு',
+  regionEditor: 'பிராந்திய திருத்துபவர்',
+  countryEditor: 'நாட்டுத் திருத்துபவர்',
+  zoneEditor: 'மண்டலத் திருத்துபவர்',
 };
 
 export default ta;

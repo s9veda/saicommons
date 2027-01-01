@@ -226,6 +226,16 @@ const en = {
   themeSystem: 'Theme: follows device',
   themeLight: 'Theme: light',
   themeDark: 'Theme: dark',
+  country: 'Country',
+  region: 'Region',
+  placesError: 'Could not load countries and regions.',
+  placesHint: "Only the areas this user's centers are in are listed.",
+  regionEditorFor: 'Region editor for',
+  countryEditorFor: 'Country editor for',
+  zoneEditorFor: 'Zone editor for',
+  regionEditor: 'Region editor',
+  countryEditor: 'Country editor',
+  zoneEditor: 'Zone editor',
 };
 
 export default en;

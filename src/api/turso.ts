@@ -16,6 +16,8 @@ function statementError(error: unknown): Error {
   if (message.includes('SAI_MANAGER_AUTH')) return new ManagementAuthorizationLost('Management authorization changed');
   if (message.includes('SAI_NAME_CONFLICT')) return new IntegrityConflict('A user with this name already exists in a selected center');
   if (message.includes('SAI_CENTER_IN_USE')) return new IntegrityConflict('The center is still associated with users');
+  if (/SAI_(UNKNOWN_COUNTRY|REGION_COUNTRY)/.test(message)) return new IntegrityConflict('The selected country or region no longer matches');
+  if (/SAI_(REGION|COUNTRY|ZONE)_EDITOR_CENTER/.test(message)) return new IntegrityConflict('A region, country or zone editor must belong to a center inside it');
   if (message.includes('SAI_UNKNOWN_CENTER')) return new IntegrityConflict('A selected center no longer exists');
   if (message.includes('users.email') || message.includes('users_normalized_email')) return new IntegrityConflict('A user with this email already exists');
   if (/SAI_(NAME_KEY_REQUIRED|INVALID_EMAIL|CENTER_REQUIRED|EMAIL_REQUIRED|INVALID_PAIR|EDITOR_CENTER)/.test(message)) {

@@ -1,10 +1,12 @@
 import { query } from './turso';
 import { HttpError, type Env } from './common';
+import type { ScopeRoles } from './places';
 
 export interface UserRow {
   id: string; email: string | null; name: string; gender: string | null;
   is_admin: number | null; associated_centers: string | null; editor_for: string | null;
   session_version: number; approval_status: ApprovalStatus;
+  region_editor_for?: string | null; country_editor_for?: string | null; zone_editor_for?: string | null;
   approved_by?: string | null; approved_at?: string | null;
   deleted_at?: string | null;
 }
@@ -15,10 +17,10 @@ export interface Profile { name: string; gender: string | null; associated_cente
 const GENDERS = ['Male', 'Female', 'Boy', 'Girl', 'Other'];
 
 export const USER_SELECT = `SELECT u.id, u.email, u.name, u.gender, u.is_admin,
-  u.associated_centers, u.editor_for, u.session_version, u.approval_status, u.approved_by, u.approved_at, u.deleted_at FROM users u`;
+  u.associated_centers, u.editor_for, u.region_editor_for, u.country_editor_for, u.zone_editor_for, u.session_version, u.approval_status, u.approved_by, u.approved_at, u.deleted_at FROM users u`;
 
-function parseIds(value: string | null): number[] {
-  if (value === null) return [];
+function parseIds(value: string | null | undefined): number[] {
+  if (value === null || value === undefined) return [];
   const parsed: unknown = JSON.parse(value);
   if (!Array.isArray(parsed) || !parsed.every((c) => Number.isSafeInteger(c) && c > 0)) {
     throw new Error('Invalid stored center IDs');
@@ -29,7 +31,14 @@ function parseIds(value: string | null): number[] {
 export function publicUser(row: UserRow) {
   const editorFor = parseIds(row.editor_for);
   const isAdmin = Number(row.is_admin) === 1;
+  // Region, country and zone editors post events at their level. They do not change `role`, which is about centers.
+  const scopes: ScopeRoles = {
+    region_editor_for: parseIds(row.region_editor_for),
+    country_editor_for: parseIds(row.country_editor_for),
+    zone_editor_for: parseIds(row.zone_editor_for),
+  };
   return {
+    ...scopes,
     id: row.id, email: row.email, name: row.name, gender: row.gender,
     associated_centers: parseIds(row.associated_centers),
     is_admin: isAdmin, editor_for: editorFor,

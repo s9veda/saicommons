@@ -134,6 +134,16 @@ const ru: { [K in keyof typeof en]: string } = {
   themeSystem: 'Тема: как на устройстве',
   themeLight: 'Тема: светлая',
   themeDark: 'Тема: тёмная',
+  country: 'Страна',
+  region: 'Регион',
+  placesError: 'Не удалось загрузить страны и регионы.',
+  placesHint: 'Показаны только территории, где находятся центры этого пользователя.',
+  regionEditorFor: 'Редактор регионов',
+  countryEditorFor: 'Редактор стран',
+  zoneEditorFor: 'Редактор зон',
+  regionEditor: 'Редактор региона',
+  countryEditor: 'Редактор страны',
+  zoneEditor: 'Редактор зоны',
 };
 
 export default ru;
