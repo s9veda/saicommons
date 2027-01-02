@@ -11,6 +11,7 @@ const user = { id: '1', name: 'Test', email: 'test@example.test', is_admin: fals
 function load(path, dependencies) {
   dependencies = {
     ...languageMocks,
+    './AppVersion': { AppVersion: () => null },
     // Screens look up countries and regions; none are loaded unless a test says so.
     './usePlaces': { usePlaces: () => ({ places: null, failed: false }) },
     './places': { countryLabel: () => '', placeLabel: () => '', placesOfCenters: () => null, regionLabel: () => '', zoneLabel: () => '' },

@@ -249,10 +249,10 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
         </ScrollView>
         {!booting && !restoreError && (
           <ProfileDrawer visible={profileOpen} user={me} onClose={() => setProfileOpen(false)}
+            buildNumber={process.env.EXPO_PUBLIC_BUILD_NUMBER}
             onSignedIn={(user) => {
               void readSsoPresenceMarker().then((marker) => { ssoMarkerRef.current = marker; });
               setMe(user);
-              setProfileOpen(false);
             }} onSignOut={signOut}
             enableManagement
             enableRegistration={enableRegistration}

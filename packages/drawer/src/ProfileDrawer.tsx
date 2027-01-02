@@ -17,6 +17,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { createTranslator } from './translations';
 import { DEFAULT_PRIVACY_URL, DeleteAccount, PrivacyLink } from './AccountSection';
 import { bg } from './appearance';
+import { AppVersion } from './AppVersion';
 
 export function ProfileDrawer({ 
   visible, 
@@ -41,6 +42,7 @@ export function ProfileDrawer({
   language,
   sections: customSections = [],
   feedbackUrl,
+  buildNumber,
 }: ProfileDrawerProps) {
   const { width } = useWindowDimensions();
   const drawerWidth = Math.min(390, width * 0.9);
@@ -286,6 +288,7 @@ export function ProfileDrawer({
                       </>
                     )}
                     <PrivacyLink url={privacyUrl} colors={colors} t={t} />
+                    <AppVersion colors={colors} t={t} buildNumber={buildNumber} />
                   </ScrollView>
                 </KeyboardAvoidingView>
               </SafeAreaView>

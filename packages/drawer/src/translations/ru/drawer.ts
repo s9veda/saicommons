@@ -70,7 +70,7 @@ const ru: { [K in keyof typeof en]: string } = {
   name: 'Имя', gender: 'Пол', notSet: 'Не указан', male: 'Мужчина', female: 'Женщина', boy: 'Мальчик', girl: 'Девочка', other: 'Другое',
   adminFullAccess: 'Администратор (полный доступ)', signedOutDescription: 'Войдите, чтобы получить доступ к учётной записи.',
   registrationDescription: 'Зарегистрируйтесь, чтобы запросить одобрение. После одобрения вы сможете войти.',
-  welcome: 'Добро пожаловать в Sai Commons. Вы вошли в систему.', privacy: 'Политика конфиденциальности', alphabetIndex: 'Алфавитный указатель',
+  welcome: 'Добро пожаловать в Sai Commons. Вы вошли в систему.', privacy: 'Политика конфиденциальности', appVersion: 'Приложение {version}', drawerVersion: 'Панель {version}', alphabetIndex: 'Алфавитный указатель',
   feedbackMessageLabel: 'Отзыв',
   feedbackPlaceholder: 'Ваш отзыв или предложение',
   feedbackSubmit: 'Отправить',

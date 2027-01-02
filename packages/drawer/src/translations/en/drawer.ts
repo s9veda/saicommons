@@ -163,6 +163,8 @@ const en = {
   registrationDescription: 'Sign up to request approval. You can sign in once your account is approved.',
   welcome: 'Welcome to the Admin app. You are signed in.',
   privacy: 'Privacy policy',
+  appVersion: 'App {version}',
+  drawerVersion: 'Drawer {version}',
   alphabetIndex: 'Alphabet index',
   feedbackMessageLabel: 'Feedback',
   feedbackPlaceholder: 'Your feedback or suggestion',

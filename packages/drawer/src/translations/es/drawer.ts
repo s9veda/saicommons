@@ -165,6 +165,8 @@ const es: { [K in keyof typeof en]: string } = {
   registrationDescription: 'Regístrate para solicitar la aprobación. Podrás iniciar sesión una vez aprobada tu cuenta.',
   welcome: 'Bienvenido a Sai Commons. Has iniciado sesión.',
   privacy: 'Política de privacidad',
+  appVersion: 'Aplicación {version}',
+  drawerVersion: 'Panel {version}',
   alphabetIndex: 'Índice alfabético',
   feedbackMessageLabel: 'Comentarios',
   feedbackPlaceholder: 'Tus comentarios o sugerencias',

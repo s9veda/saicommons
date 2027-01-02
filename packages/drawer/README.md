@@ -199,6 +199,9 @@ The drawer then calls `onSignOut`. The Users screen hides deleted accounts
 behind a "Deleted" filter, where managers restore them and administrators delete
 them permanently. Administrators see no delete action for administrator accounts,
 including their own.
+Below that link the drawer shows the app's version and build number, and the drawer's own version. Installed apps
+report their build number; for web and local builds the host passes it as the `buildNumber` prop. This needs `expo-application` and `expo-constants` in the host app.
+
 `privacyUrl` overrides the privacy policy link, which defaults to
 `https://saicommons.s9veda.org/privacy`.
 

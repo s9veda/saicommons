@@ -152,6 +152,11 @@ export interface ProfileDrawerProps {
   onMergeUsers?: (targetUserId: string, sourceUserIds: string[]) => Promise<void>;
   /** Offer "Delete account" to signed-in users. Defaults to true. */
   enableAccountDeletion?: boolean;
+  /**
+   * Build number shown with the app's version, for web and local builds. Pass `process.env.EXPO_PUBLIC_BUILD_NUMBER`
+   * from the app's own code; it is not filled in inside this package.
+   */
+  buildNumber?: string;
   /** Privacy policy opened from the drawer. Defaults to the Sai Commons policy. */
   privacyUrl?: string;
   /** Custom content to render in the drawer header */

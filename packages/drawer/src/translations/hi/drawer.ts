@@ -70,7 +70,7 @@ const hi: { [K in keyof typeof en]: string } = {
   name: 'नाम', gender: 'लिंग', notSet: 'निर्दिष्ट नहीं', male: 'पुरुष', female: 'महिला', boy: 'लड़का', girl: 'लड़की', other: 'अन्य',
   adminFullAccess: 'प्रशासक (पूर्ण पहुँच)', signedOutDescription: 'अपने खाते तक पहुँचने के लिए साइन इन करें।',
   registrationDescription: 'स्वीकृति का अनुरोध करने के लिए पंजीकरण करें। खाता स्वीकृत होने पर आप साइन इन कर सकते हैं।',
-  welcome: 'Sai Commons में आपका स्वागत है। आप साइन इन हैं।', privacy: 'गोपनीयता नीति', alphabetIndex: 'वर्णमाला अनुक्रमणिका',
+  welcome: 'Sai Commons में आपका स्वागत है। आप साइन इन हैं।', privacy: 'गोपनीयता नीति', appVersion: 'ऐप {version}', drawerVersion: 'ड्रॉअर {version}', alphabetIndex: 'वर्णमाला अनुक्रमणिका',
   feedbackMessageLabel: 'प्रतिक्रिया',
   feedbackPlaceholder: 'आपकी प्रतिक्रिया या सुझाव',
   feedbackSubmit: 'प्रतिक्रिया भेजें',

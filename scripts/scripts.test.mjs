@@ -241,6 +241,7 @@ test('app commands select the vars file and pass only public app settings', () =
     mkdirSync(join(dir, 'bin'));
     mkdirSync(join(dir, 'env'));
     copyFileSync(join(root, 'scripts', 'app-env.mjs'), join(dir, 'scripts', 'app-env.mjs'));
+    copyFileSync(join(root, 'scripts', 'with-build-number.mjs'), join(dir, 'scripts', 'with-build-number.mjs'));
     copyFileSync(join(root, 'src', 'package.json'), join(dir, 'src', 'package.json'));
     writeFileSync(join(dir, '.dev.vars'), 'EXPO_PUBLIC_API_URL=https://legacy.example.test\nEXPO_PUBLIC_API_KEY=legacy-key\n');
     writeFileSync(join(dir, '.prod.vars'), 'EXPO_PUBLIC_API_URL=https://legacy.example.test\nEXPO_PUBLIC_API_KEY=legacy-key\n');
@@ -259,7 +260,7 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
 }));
 `, { mode: 0o755 });
     const env = {
-      ...process.env, PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, MOCK_LOG: log,
+      ...process.env, PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, MOCK_LOG: log, EXPO_PUBLIC_BUILD_NUMBER: '7',
       EXPO_PUBLIC_API_URL: 'https://stale.example.test', EXPO_PUBLIC_API_KEY: 'stale-key',
       EXPO_PUBLIC_ENABLE_SELF_REGISTRATION: 'true',
     };
@@ -269,7 +270,7 @@ require('node:fs').writeFileSync(process.env.MOCK_LOG, JSON.stringify({
       ['src', 'web', ['start', '--web', '--port', '9999'], 'http://localhost:8787', 'web-key', 'true'],
       ['src', 'ios', ['run:ios', '--port', '9999'], 'http://localhost:8787', 'dev-key', 'true'],
       ['src', 'android', ['run:android', '--port', '9999'], 'http://10.0.2.2:8787', 'android-key', 'false'],
-      ['src', 'build-web', ['export', '-p', 'web', '--output-dir', 'dist', '--port', '9999'], 'https://api.example.test', 'prod-web-key', ''],
+      ['src', 'build-web', ['export', '-p', 'web', '--clear', '--output-dir', 'dist', '--port', '9999'], 'https://api.example.test', 'prod-web-key', ''],
     ]) {
       const result = spawnSync('npm', ['--prefix', join(dir, project), 'run', script, '--', '--port', '9999'], {
         cwd: tmpdir(), encoding: 'utf8', env,

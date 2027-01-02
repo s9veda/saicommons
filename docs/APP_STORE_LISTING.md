@@ -49,3 +49,7 @@ s9veda@gmail.com
 - Register: profile icon, then create an account with an email address; a code is emailed to it. Sign in the same way.
 - User content: the app publishes nothing that users write to other users; feedback is read only by administrators.
 - The app has no in-app purchases, paid content, ads, or analytics.
+- Purpose and audience: for Sri Sathya Sai center members, editors and administrators. It is the one account for our apps, and it lets administrators keep members, centers and roles up to date in one place.
+- External services: Cloudflare (hosting), Turso (database), Brevo (sends the emailed sign-in codes). There are no in-app purchases, payments or AI services.
+- Regions: the app works the same in every country. What a signed-in person can see or manage depends on their role and center.
+- Third-party material: The picture of Sri Sathya Sai Baba used in the app is not copyrighted. It is not in a regulated industry.

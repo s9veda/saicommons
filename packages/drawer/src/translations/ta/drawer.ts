@@ -70,7 +70,7 @@ const ta: { [K in keyof typeof en]: string } = {
   name: 'பெயர்', gender: 'பாலினம்', notSet: 'குறிப்பிடவில்லை', male: 'ஆண்', female: 'பெண்', boy: 'சிறுவன்', girl: 'சிறுமி', other: 'மற்றவை',
   adminFullAccess: 'நிர்வாகி (முழு அணுகல்)', signedOutDescription: 'உங்கள் கணக்கை அணுக உள்நுழையவும்.',
   registrationDescription: 'அங்கீகாரம் கோரப் பதிவுசெய்யவும். கணக்கு அங்கீகரிக்கப்பட்டதும் உள்நுழையலாம்.',
-  welcome: 'Sai Commons க்கு வரவேற்கிறோம். நீங்கள் உள்நுழைந்துள்ளீர்கள்.', privacy: 'தனியுரிமைக் கொள்கை', alphabetIndex: 'அகரவரிசை குறியீடு',
+  welcome: 'Sai Commons க்கு வரவேற்கிறோம். நீங்கள் உள்நுழைந்துள்ளீர்கள்.', privacy: 'தனியுரிமைக் கொள்கை', appVersion: 'செயலி {version}', drawerVersion: 'பலகம் {version}', alphabetIndex: 'அகரவரிசை குறியீடு',
   feedbackMessageLabel: 'கருத்து',
   feedbackPlaceholder: 'உங்கள் கருத்து அல்லது பரிந்துரை',
   feedbackSubmit: 'கருத்து அனுப்பு',

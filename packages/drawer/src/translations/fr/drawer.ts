@@ -70,7 +70,7 @@ const fr: { [K in keyof typeof en]: string } = {
   name: 'Nom', gender: 'Genre', notSet: 'Non renseigné', male: 'Homme', female: 'Femme', boy: 'Garçon', girl: 'Fille', other: 'Autre',
   adminFullAccess: 'Administrateur (accès complet)', signedOutDescription: 'Connectez-vous pour accéder à votre compte.',
   registrationDescription: 'Inscrivez-vous pour demander une approbation. Vous pourrez vous connecter après approbation de votre compte.',
-  welcome: 'Bienvenue sur Sai Commons. Vous êtes connecté.', privacy: 'Politique de confidentialité', alphabetIndex: 'Index alphabétique',
+  welcome: 'Bienvenue sur Sai Commons. Vous êtes connecté.', privacy: 'Politique de confidentialité', appVersion: 'Application {version}', drawerVersion: 'Panneau {version}', alphabetIndex: 'Index alphabétique',
   feedbackMessageLabel: 'Commentaire',
   feedbackPlaceholder: 'Votre commentaire ou suggestion',
   feedbackSubmit: 'Envoyer',

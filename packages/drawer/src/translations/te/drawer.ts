@@ -70,7 +70,7 @@ const te: { [K in keyof typeof en]: string } = {
   name: 'పేరు', gender: 'లింగం', notSet: 'పేర్కొనలేదు', male: 'పురుషుడు', female: 'మహిళ', boy: 'బాలుడు', girl: 'బాలిక', other: 'ఇతర',
   adminFullAccess: 'నిర్వాహకుడు (పూర్తి ప్రాప్యత)', signedOutDescription: 'మీ ఖాతాను యాక్సెస్ చేయడానికి సైన్ ఇన్ చేయండి.',
   registrationDescription: 'ఆమోదం కోసం నమోదు చేసుకోండి. ఖాతా ఆమోదించబడిన తర్వాత సైన్ ఇన్ చేయవచ్చు.',
-  welcome: 'Sai Commons కు స్వాగతం. మీరు సైన్ ఇన్ అయ్యారు.', privacy: 'గోప్యతా విధానం', alphabetIndex: 'అక్షర సూచిక',
+  welcome: 'Sai Commons కు స్వాగతం. మీరు సైన్ ఇన్ అయ్యారు.', privacy: 'గోప్యతా విధానం', appVersion: 'యాప్ {version}', drawerVersion: 'ప్యానెల్ {version}', alphabetIndex: 'అక్షర సూచిక',
   feedbackMessageLabel: 'అభిప్రాయం',
   feedbackPlaceholder: 'మీ అభిప్రాయం లేదా సూచన',
   feedbackSubmit: 'అభిప్రాయం పంపండి',
