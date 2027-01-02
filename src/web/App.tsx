@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { LucideProvider } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, api, apiConfig, loadToken, logout, readSsoPresenceMarker, setToken, subscribeSsoSync, type User } from './src/api';
 import {
@@ -25,6 +25,7 @@ import {
   bg,
   fg,
 } from '@saicommons/drawer';
+import { openSaiApp, type SaiApp } from './appLinks';
 import { getDeviceLanguages, readLanguagePreference, writeLanguagePreference } from './language';
 
 configureApi(apiConfig);
@@ -50,18 +51,18 @@ const appTheme = createTheme({
   white: colors.white,
 });
 
-/** The other Sai apps' web versions. Their names are not translated. */
-const SAI_APPS = [
-  { name: 'Sai Bhajan Studio', url: 'https://saibhajanstudio.s9veda.org', icon: require('./assets/saibhajanstudio-header.png') },
-  { name: 'Sai Mantra Japam', url: 'https://saimantrajapam.s9veda.org', icon: require('./assets/saimantrajapam-header.png') },
-  { name: 'Sai Calendar', url: 'https://saicalendar.s9veda.org', icon: require('./assets/saicalendar-header.png') },
+/** The other Sai apps. */
+const SAI_APPS: (SaiApp & { icon: number })[] = [
+  { name: 'Sai Bhajan Studio', url: 'https://saibhajanstudio.s9veda.org', scheme: 'saibhajanstudio', androidPackage: 'org.s9veda.saibhajanstudio', appStoreId: '6850926252', icon: require('./assets/saibhajanstudio-header.png') },
+  { name: 'Sai Mantra Japam', url: 'https://saimantrajapam.s9veda.org', scheme: 'saimantrajapam', androidPackage: 'org.s9veda.saimantrajapam', appStoreId: '6851543320', icon: require('./assets/saimantrajapam-header.png') },
+  { name: 'Sai Calendar', url: 'https://saicalendar.s9veda.org', scheme: 'saicalendar', androidPackage: 'org.s9veda.saicalendar', appStoreId: '6854849940', icon: require('./assets/saicalendar-header.png') },
 ];
 
-function AppLinks() {
+function AppLinks({ locale }: { locale: string }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 24 }}>
       {SAI_APPS.map((app) => (
-        <Pressable key={app.url} accessibilityRole="link" accessibilityLabel={app.name} onPress={() => void Linking.openURL(app.url)}
+        <Pressable key={app.url} accessibilityRole="link" accessibilityLabel={app.name} onPress={() => void openSaiApp(app, locale)}
           style={({ pressed }) => ({ width: 96, alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 })}>
           <Image source={app.icon} style={{ width: 88, height: 88 }} />
           <Text style={{ color: fg(colors.text), fontSize: 13, fontWeight: '600', textAlign: 'center' }}>{app.name}</Text>
@@ -207,13 +208,13 @@ function AdminApp({ language }: { language: import('@saicommons/drawer').Languag
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
         <Text style={{ color: fg(colors.muted), marginBottom: 16 }}>{t('signedOutDescription')}</Text>
         <View style={{ alignSelf: 'flex-start' }}><Button title={t('signIn')} onPress={() => setProfileOpen(true)} /></View>
-        <AppLinks />
+        <AppLinks locale={language.locale} />
       </View>
     );
   } else {
     content = (
       <View style={{ width: '100%', maxWidth: 960, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 24 }}>
-        <AppLinks />
+        <AppLinks locale={language.locale} />
       </View>
     );
   }

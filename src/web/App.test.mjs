@@ -13,6 +13,7 @@ const user = { id: '1', name: 'Test Admin', is_admin: true };
 let savedUser;
 let savedToken;
 let openedUrl;
+let alerts = [];
 class ApiError extends Error { constructor(status) { super('error'); this.status = status; } }
 const react = {
   createElement: (type, props, children) => element(type, { ...props, children }),
@@ -34,7 +35,7 @@ const dependencies = {
   'expo-font': { useFonts: () => [true, null] },
   'expo-status-bar': { StatusBar: 'StatusBar' },
   'lucide-react-native': { LucideProvider: 'LucideProvider' },
-  'react-native': { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Linking: { openURL: async (url) => { openedUrl = url; } }, Platform: { OS: 'web' }, Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
+  'react-native': { Alert: { alert: (...args) => alerts.push(args) }, ActivityIndicator: 'ActivityIndicator', Image: 'Image', Linking: { openURL: async (url) => { openedUrl = url; } }, Platform: { OS: 'web' }, Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View' },
   'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   './src/api': {
     ApiError,
@@ -66,6 +67,11 @@ const dependencies = {
   './assets/saimantrajapam-header.png': 'mantra-icon',
   './assets/saicalendar-header.png': 'calendar-icon',
 };
+const appLinks = {};
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL('./appLinks.ts', import.meta.url), 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText, { exports: appLinks, require: (name) => dependencies[name] });
+dependencies['./appLinks'] = appLinks;
 const exports = {};
 const appEnv = {};
 vm.runInNewContext(compiled, { exports, process: { env: appEnv }, require: (name) => {
@@ -82,7 +88,7 @@ function walk(node) {
 test('signed-in home links to the other apps and keeps management in the profile drawer', () => {
   const tree = walk(exports.AdminApp({ language: defaultLanguage }));
   assert.ok(!tree.includes('Welcome to the Admin app. You are signed in.'));
-  const links = walk(tree.find((node) => node?.type?.name === 'AppLinks').type());
+  const links = walk(tree.find((node) => node?.type?.name === 'AppLinks').type({ locale: 'en' }));
   const apps = links.filter((node) => node?.props?.accessibilityRole === 'link');
   assert.deepEqual(apps.map((node) => node.props.accessibilityLabel), ['Sai Bhajan Studio', 'Sai Mantra Japam', 'Sai Calendar']);
   apps[2].props.onPress();
@@ -201,5 +207,45 @@ test('privacy policy link is available on web without changing native apps', () 
     assert.equal(walk(exports.AdminApp({ language: defaultLanguage })).some((node) => node?.props?.children === 'Privacy policy'), false);
   } finally {
     dependencies['react-native'].Platform.OS = 'web';
+  }
+});
+
+test('a phone opens the installed app and asks only when there is none', async () => {
+  const native = dependencies['react-native'];
+  const originalOpen = native.Linking.openURL;
+  const opened = [];
+  let installed = true;
+  native.Platform.OS = 'ios';
+  native.Linking.openURL = async (url) => {
+    if (!installed && !url.startsWith('https:')) throw new Error('No app can open this');
+    opened.push(url);
+  };
+  const app = { name: 'Sai Calendar', url: 'https://saicalendar.s9veda.org', scheme: 'saicalendar', androidPackage: 'org.s9veda.saicalendar', appStoreId: '6854849940' };
+  try {
+    alerts = [];
+    await appLinks.openSaiApp(app, 'en');
+    assert.deepEqual(opened, ['saicalendar://']);
+    assert.equal(alerts.length, 0);
+
+    installed = false;
+    opened.length = 0;
+    await appLinks.openSaiApp(app, 'es-MX');
+    assert.deepEqual(opened, []);
+    const [title, , buttons] = alerts[0];
+    assert.equal(title, 'Sai Calendar no está instalada');
+    buttons[0].onPress();
+    buttons[1].onPress();
+    assert.equal(buttons[2].style, 'cancel');
+    native.Platform.OS = 'android';
+    await appLinks.openSaiApp(app, 'en');
+    alerts[1][2][1].onPress();
+    assert.deepEqual(opened, [
+      'https://saicalendar.s9veda.org',
+      'https://apps.apple.com/app/id6854849940',
+      'https://play.google.com/store/apps/details?id=org.s9veda.saicalendar',
+    ]);
+  } finally {
+    native.Platform.OS = 'web';
+    native.Linking.openURL = originalOpen;
   }
 });
